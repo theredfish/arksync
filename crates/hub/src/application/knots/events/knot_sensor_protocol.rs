@@ -231,12 +231,3 @@ impl std::error::Error for InvalidSensorPayload {}
 fn device_uid(value: &str) -> Result<DeviceUid> {
     DeviceUid::try_from(value).map_err(|_| InvalidSensorPayload.into())
 }
-
-pub(super) fn sensor_message_kind(message: &KnotSensorMessage) -> &'static str {
-    match message {
-        KnotSensorMessage::Plugged(_) => "sensor_plugged",
-        KnotSensorMessage::Provisioned(_) => "sensor_provisioned",
-        KnotSensorMessage::ProvisioningConflict(_) => "sensor_provisioning_conflict",
-        KnotSensorMessage::Measurements(_) => "sensor_measurements",
-    }
-}

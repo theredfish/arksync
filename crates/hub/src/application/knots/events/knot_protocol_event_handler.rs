@@ -15,13 +15,11 @@ use crate::application::register_knot_hello;
 use crate::application::{HubSensorEventEnvelope, SensorRegistry};
 use crate::config::CONFIG;
 use crate::infrastructure::store::{
-    claim_knot_message, knot as knot_store, save_knot_message_reply, KnotMessageClaim,
+    claim_knot_message, knot as knot_store, save_knot_message_response, KnotMessageClaim,
     KnotMessageStoreError,
 };
 
-use super::knot_sensor_protocol::{
-    handle_knot_sensor_protocol, sensor_message_kind, InvalidSensorPayload,
-};
+use super::knot_sensor_protocol::{handle_knot_sensor_protocol, InvalidSensorPayload};
 
 pub struct KnotProtocolEventResult {
     pub response: Option<KnotEnvelope>,
@@ -81,23 +79,18 @@ pub async fn handle_knot_protocol_event(
             return Ok(reject(KnotRejectionReason::InvalidPayload));
         }
     }
-    let kind = match payload {
-        Some(KnotPayload::Sensor(message)) => sensor_message_kind(message),
-        Some(KnotPayload::Control(_)) => "control",
-        None => "ack",
-    };
     let mut txn = pool
         .begin()
         .await
         .wrap_err("failed to begin Knot protocol transaction")?;
-    match claim_knot_message(&mut txn, event, kind)
+    match claim_knot_message(&mut txn, event)
         .await
         .map_err(message_store_error)?
     {
-        KnotMessageClaim::Replay(reply) => {
+        KnotMessageClaim::Replay(response) => {
             txn.rollback().await?;
             return Ok(KnotProtocolEventResult {
-                response: reply,
+                response,
                 sensor_events: Vec::new(),
                 accepted: true,
                 acknowledged: match &event.payload {
@@ -235,7 +228,7 @@ pub async fn handle_knot_protocol_event(
             return Ok(reject(KnotRejectionReason::UnsupportedMessage));
         }
     }
-    save_knot_message_reply(&mut *txn, event.id, result.response.as_ref()).await?;
+    save_knot_message_response(&mut *txn, event.id, result.response.as_ref()).await?;
     txn.commit()
         .await
         .wrap_err("failed to commit Knot protocol result")?;

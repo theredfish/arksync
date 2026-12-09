@@ -7,6 +7,8 @@ use arksync_protocol::knot::KnotConfig;
 use arksync_utils::uuid::Uuid;
 use sqlx::{PgExecutor, PgTransaction};
 
+use super::KnotConfigStatus;
+
 /// Register the exact configuration before sending it. Reusing an ID with
 /// different content or issuing a version other than the desired one fails.
 pub async fn insert_knot_config_delivery(
@@ -19,9 +21,9 @@ pub async fn insert_knot_config_delivery(
     };
     let result = sqlx::query(
         r#"
-        insert into knot_config_deliveries (event_id, station_knot_id, config_version, config)
-        select $1, id, $3, $4 from station_knots
-        where id = $2 and config_version = $3 and deleted_at is null
+        insert into knot_config_deliveries (event_id, station_knot_id, config)
+        select $1, id, $4 from station_knots
+        where id = $2 and next_cfg_version = $3 and deleted_at is null
         on conflict (event_id) do update set event_id = excluded.event_id
         where knot_config_deliveries.station_knot_id = excluded.station_knot_id
           and knot_config_deliveries.config = excluded.config
@@ -40,7 +42,7 @@ pub async fn insert_knot_config_delivery(
 struct ConfigDelivery {
     station_knot_id: Uuid,
     config_version: i64,
-    outcome: Option<String>,
+    status: KnotConfigStatus,
     error: Option<String>,
 }
 
@@ -55,7 +57,7 @@ pub async fn settle_knot_config_delivery(
 ) -> Result<bool, sqlx::Error> {
     let delivery: Option<ConfigDelivery> = sqlx::query_as(
         r#"
-        select d.station_knot_id, d.config_version, d.outcome, d.error
+        select d.station_knot_id, (d.config ->> 'version')::bigint as config_version, d.status, d.error
         from knot_config_deliveries d
         join station_knots k on k.id = d.station_knot_id
         where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null
@@ -72,37 +74,37 @@ pub async fn settle_knot_config_delivery(
     if u64::try_from(delivery.config_version).ok() != Some(version) {
         return Ok(false);
     }
-    let outcome = if rejection.is_some() {
-        "rejected"
+    let status = if rejection.is_some() {
+        KnotConfigStatus::Rejected
     } else {
-        "applied"
+        KnotConfigStatus::Applied
     };
-    if let Some(previous) = delivery.outcome {
-        return Ok(previous == outcome && delivery.error.as_deref() == rejection);
+    if delivery.status != KnotConfigStatus::Pending {
+        return Ok(delivery.status == status && delivery.error.as_deref() == rejection);
     }
-    sqlx::query("update knot_config_deliveries set outcome = $2, error = $3 where event_id = $1")
+    sqlx::query("update knot_config_deliveries set status = $2, error = $3 where event_id = $1")
         .bind(event_id.uuid_v4())
-        .bind(outcome)
+        .bind(status)
         .bind(rejection)
         .execute(&mut **txn)
         .await?;
     sqlx::query(
         r#"
         update station_knots
-        set applied_config_version = case when $3 = 'applied'
-                then greatest(applied_config_version, $2) else applied_config_version end,
-            config_status = case when config_version = $2
-                and (applied_config_version is null or applied_config_version < $2 or $3 = 'applied')
-                then $3 else config_status end,
-            config_error = case when config_version = $2
-                and (applied_config_version is null or applied_config_version < $2 or $3 = 'applied')
-                then $4 else config_error end
-        where id = $1 and config_version >= $2 and deleted_at is null
+        set cfg_version = case when $3 = 'applied'
+                then greatest(cfg_version, $2) else cfg_version end,
+            next_cfg_status = case when next_cfg_version = $2
+                and (cfg_version is null or cfg_version < $2 or $3 = 'applied')
+                then $3 else next_cfg_status end,
+            next_cfg_error = case when next_cfg_version = $2
+                and (cfg_version is null or cfg_version < $2 or $3 = 'applied')
+                then $4 else next_cfg_error end
+        where id = $1 and next_cfg_version >= $2 and deleted_at is null
         "#,
     )
     .bind(delivery.station_knot_id)
     .bind(delivery.config_version)
-    .bind(outcome)
+    .bind(status)
     .bind(rejection)
     .execute(&mut **txn)
     .await?;
@@ -116,7 +118,12 @@ pub async fn knot_config_delivery_version(
     hardware_uid: &str,
 ) -> Result<Option<i64>, sqlx::Error> {
     sqlx::query_scalar(
-        "select d.config_version from knot_config_deliveries d join station_knots k on k.id = d.station_knot_id where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null"
+        r#"
+        select (d.config ->> 'version')::bigint
+        from knot_config_deliveries d
+        join station_knots k on k.id = d.station_knot_id
+        where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null
+        "#,
     )
     .bind(event_id.uuid_v4())
     .bind(hardware_uid)

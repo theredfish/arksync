@@ -5,6 +5,14 @@
 use arksync_utils::uuid::Uuid;
 use sqlx::FromRow;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "knot_config_status", rename_all = "snake_case")]
+pub enum KnotConfigStatus {
+    Pending,
+    Applied,
+    Rejected,
+}
+
 #[derive(Clone, Debug, FromRow)]
 pub struct KnotRecord {
     pub id: Uuid,
@@ -13,8 +21,8 @@ pub struct KnotRecord {
     pub hardware_uid: String,
     pub role: String,
     pub status: String,
-    pub config_version: i64,
-    pub applied_config_version: Option<i64>,
-    pub config_status: String,
-    pub config_error: Option<String>,
+    pub next_cfg_version: i64,
+    pub cfg_version: Option<i64>,
+    pub next_cfg_status: KnotConfigStatus,
+    pub next_cfg_error: Option<String>,
 }

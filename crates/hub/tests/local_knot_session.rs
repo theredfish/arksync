@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventHandlerError, EventId, Timestamp};
-use arksync_hub::infrastructure::store::knot as knot_store;
+use arksync_hub::infrastructure::store::knot::{self as knot_store, KnotConfigStatus};
 use arksync_hub::{
     knot_protocol_config_for_hardware_uid, list_knots, setup_local_station, HubSession,
 };
@@ -105,8 +105,8 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
             assert_eq!(matching.len(), 1);
             let registered = matching[0];
             assert_eq!(registered.id.as_bytes(), &config.knot_id);
-            assert_eq!(registered.config_status, "applied");
-            assert_eq!(registered.applied_config_version, Some(config.version as i64));
+            assert_eq!(registered.next_cfg_status, KnotConfigStatus::Applied);
+            assert_eq!(registered.cfg_version, Some(config.version as i64));
 
             let receipts_before: i64 = sqlx::query_scalar("select count(*) from knot_message_receipts")
                 .fetch_one(&pool).await?;
@@ -135,7 +135,7 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
                         if event_id == configure_id)).await;
                 let stored = knot_store::station_knot_by_hardware_uid(&pool, hardware_uid).await
                     .map_err(|error| eyre::eyre!("{error:?}"))?;
-                assert_eq!(stored.applied_config_version, Some(2));
+                assert_eq!(stored.cfg_version, Some(2));
 
             }
 
@@ -400,8 +400,8 @@ async fn configure_ack_bypasses_a_full_outbox_and_replays_after_loss(
         let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
-        assert_eq!(record.applied_config_version, Some(2));
-        assert_eq!(record.config_status, "applied");
+        assert_eq!(record.cfg_version, Some(2));
+        assert_eq!(record.next_cfg_status, KnotConfigStatus::Applied);
         assert!(
             timeout(Duration::from_millis(2_200), hub_peer.receive())
                 .await
@@ -534,13 +534,13 @@ async fn cancellation_during_sql_rolls_back_configuration_confirmation(
         lock.rollback().await?;
         // Wait for the cancelled transaction to release its delivery row.
         let mut check = pool.begin().await?;
-        let outcome: Option<String> = sqlx::query_scalar(
-            "select outcome from knot_config_deliveries where event_id = $1 for update",
+        let delivery_status: KnotConfigStatus = sqlx::query_scalar(
+            "select status from knot_config_deliveries where event_id = $1 for update",
         )
         .bind(hello_ack.id.uuid_v4())
         .fetch_one(&mut *check)
         .await?;
-        assert_eq!(outcome, None);
+        assert_eq!(delivery_status, KnotConfigStatus::Pending);
         let receipts: i64 =
             sqlx::query_scalar("select count(*) from knot_message_receipts where event_id = $1")
                 .bind(confirmation.id.uuid_v4())

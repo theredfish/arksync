@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventId, Timestamp};
-use arksync_hub::infrastructure::store::knot as knot_store;
+use arksync_hub::infrastructure::store::knot::{self as knot_store, KnotConfigStatus};
 use arksync_hub::{handle_knot_protocol_event, list_knots, setup_local_station, SensorRegistry};
 use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotConfigApplied, KnotConfigRejected, KnotControlMessage,
@@ -213,8 +213,8 @@ async fn config_applied_updates_knot_state_once(pool: arksync_testing::PgPool) -
         .find(|knot| knot.hardware_uid == hardware_uid)
         .expect("Knot must exist");
 
-    assert_eq!(knot.config_status, "applied");
-    assert_eq!(knot.applied_config_version, Some(1));
+    assert_eq!(knot.next_cfg_status, KnotConfigStatus::Applied);
+    assert_eq!(knot.cfg_version, Some(1));
     assert!(matches!(
         response.payload,
         KnotMessage::Ack(KnotAck::Processed { event_id })
@@ -270,8 +270,11 @@ async fn config_rejected_records_the_reason_and_is_acknowledged(
         .find(|knot| knot.hardware_uid == hardware_uid)
         .expect("Knot must exist");
 
-    assert_eq!(knot.config_status, "rejected");
-    assert_eq!(knot.config_error.as_deref(), Some("GPIO 17 is unavailable"));
+    assert_eq!(knot.next_cfg_status, KnotConfigStatus::Rejected);
+    assert_eq!(
+        knot.next_cfg_error.as_deref(),
+        Some("GPIO 17 is unavailable")
+    );
     assert!(matches!(
         response.payload,
         KnotMessage::Ack(KnotAck::Processed { event_id })
@@ -407,8 +410,8 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
-    assert_eq!(record.applied_config_version, Some(1));
-    assert_eq!(record.config_status, "pending");
+    assert_eq!(record.cfg_version, Some(1));
+    assert_eq!(record.next_cfg_status, KnotConfigStatus::Pending);
 
     let event = applied(uid, &v2, 2);
     assert_processed(&process(&pool, &mut registry, &event).await?, &event);
@@ -441,10 +444,10 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
-    assert_eq!(record.config_version, 2);
-    assert_eq!(record.applied_config_version, Some(2));
-    assert_eq!(record.config_status, "applied");
-    assert_eq!(record.config_error, None);
+    assert_eq!(record.next_cfg_version, 2);
+    assert_eq!(record.cfg_version, Some(2));
+    assert_eq!(record.next_cfg_status, KnotConfigStatus::Applied);
+    assert_eq!(record.next_cfg_error, None);
 
     // A rejected new version retains the last successfully applied version.
     knot_store::increment_station_knot_config_version(&pool, record.id)
@@ -456,9 +459,9 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
-    assert_eq!(record.applied_config_version, Some(2));
-    assert_eq!(record.config_status, "rejected");
-    assert_eq!(record.config_error.as_deref(), Some("pin unavailable"));
+    assert_eq!(record.cfg_version, Some(2));
+    assert_eq!(record.next_cfg_status, KnotConfigStatus::Rejected);
+    assert_eq!(record.next_cfg_error.as_deref(), Some("pin unavailable"));
     Ok(())
 }
 
@@ -490,8 +493,8 @@ async fn startup_preserves_configuration_version_and_application_state(
         &applied(&local.hardware_uid, &command, 2),
     )
     .await?;
-    for expected_status in ["applied", "rejected"] {
-        if expected_status == "rejected" {
+    for expected_status in [KnotConfigStatus::Applied, KnotConfigStatus::Rejected] {
+        if expected_status == KnotConfigStatus::Rejected {
             knot_store::increment_station_knot_config_version(&pool, local.id)
                 .await
                 .map_err(|e| eyre::eyre!("{e:?}"))?;
@@ -517,10 +520,10 @@ async fn startup_preserves_configuration_version_and_application_state(
         let after = knot_store::station_knot_by_hardware_uid(&pool, &local.hardware_uid)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
-        assert_eq!(after.config_version, before.config_version);
-        assert_eq!(after.applied_config_version, Some(2));
-        assert_eq!(after.config_status, expected_status);
-        assert_eq!(after.config_error, before.config_error);
+        assert_eq!(after.next_cfg_version, before.next_cfg_version);
+        assert_eq!(after.cfg_version, Some(2));
+        assert_eq!(after.next_cfg_status, expected_status);
+        assert_eq!(after.next_cfg_error, before.next_cfg_error);
     }
     Ok(())
 }
@@ -785,7 +788,7 @@ async fn configure_ack_commits_its_result_without_producing_another_ack(
     let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|error| eyre::eyre!("{error:?}"))?;
-    assert_eq!(record.applied_config_version, Some(1));
+    assert_eq!(record.cfg_version, Some(1));
     let mut invalid = event.clone();
     invalid.id = EventId::new();
     invalid.payload = KnotMessage::Ack(KnotAck::ConfigApplied {

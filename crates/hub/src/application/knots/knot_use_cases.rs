@@ -37,10 +37,10 @@ async fn ensure_station_knot_for_hardware_uid(
         hardware_uid: hardware_uid.to_string(),
         role: role.to_string(),
         status: "awake".to_string(),
-        config_version: 1,
-        applied_config_version: None,
-        config_status: "pending".to_string(),
-        config_error: None,
+        next_cfg_version: 1,
+        cfg_version: None,
+        next_cfg_status: knot_store::KnotConfigStatus::Pending,
+        next_cfg_error: None,
     };
 
     Ok(knot_store::find_or_insert_station_knot_by_hardware_uid(txn, &knot).await?)
