@@ -140,7 +140,7 @@ Session handles provide local queue acceptance, not end-to-end delivery confirma
 
 Sensor discovery, provisioning conflicts, provisioning, and measurements use `KnotSensorMessage`. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.
 
-The Hub records a processing receipt and all business effects in one database transaction. It sends `Ack::Processed` only after the transaction commits. The receipt stores the exact request and reply in the same transaction. A duplicate replays the original ACK envelope without duplicating sensor registration or measurements. Reusing an ID with a different source or content is rejected. NON sensor messages use the same atomic ingestion and deduplication but produce no ACK.
+The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends `Ack::Processed` after commit. When an event ID arrives again, the Hub compares the full decoded envelope with `received_envelope`. A match replays the original `response_envelope` if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave `response_envelope` empty.
 
 An invalid sensor identity or non-finite measurement produces `Ack::Rejected(InvalidPayload)` for a CON. The whole batch rolls back, including its receipt and sensor registrations; the registry cache changes only after commit. Database failures remain retryable and produce no ACK.
 
@@ -157,7 +157,7 @@ A retry preserves the original envelope and `EventId`. A corrected or logically 
 
 The Hub queues up to 100 `Configure` commands and sends one active command at a time with the same retry delays, until its correlated ACK result is committed. ACKs have transport priority. The Knot has separate bounded queues for ACK and NON messages, each with the configured outbox capacity (at least one slot). ACKs and NON messages leave their queue only after a successful transport send; neither is retried independently.
 
-The Knot retains the exact reply to its latest `Configure` for retries of that active command. A full ACK queue leaves configuration unchanged until a retry can reserve its reply. Repeated commands reuse the reply; reusing that command ID with different content cannot overwrite the cached result. The Hub durably retains successful request/reply pairs, including the original Hello configuration, so replay remains stable after a session restart or a desired configuration change. Legacy receipts without a stored request cannot prove an exact match and are treated as conflicts.
+The Knot retains the exact reply to its latest `Configure` for retries of that active command. A full ACK queue leaves configuration unchanged until a retry can reserve its reply. Repeated commands reuse the reply; reusing that command ID with different content cannot overwrite the cached result. The Hub durably retains successful request/reply pairs, including the original Hello configuration, so replay remains stable after a session restart or a desired configuration change.
 
 `Ack::Rejected(TemporarilyUnavailable)` reschedules the same CON immediately. Terminal rejections and configuration results end retries. Queue exhaustion returns an explicit error without overwriting a pending message or applying unreportable configuration.
 

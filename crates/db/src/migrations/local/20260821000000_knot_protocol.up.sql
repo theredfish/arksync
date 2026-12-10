@@ -24,7 +24,8 @@ create table knot_message_receipts (
     processed_at timestamptz not null default now()
 );
 
-comment on table knot_message_receipts is 'Records processed Knot messages so the Hub can recognize duplicates and replay the original response when one exists.';
+comment on table knot_message_receipts is 'The Hub commits each receipt in the same transaction as the database effects of the inbound message and its optional response.';
+comment on column knot_message_receipts.received_envelope is 'Original decoded Knot envelope, including event ID, source, timestamp, and payload. The Hub compares the full envelope when the same ID arrives again.';
 comment on column knot_message_receipts.response_envelope is 'Original response to replay for a duplicate. NULL when processing produces no response.';
 
 create index knot_message_receipts_source_hardware_uid_idx
