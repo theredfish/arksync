@@ -5,6 +5,8 @@
 drop table knot_config_deliveries;
 drop table knot_message_receipts;
 
+comment on table station_knots is null;
+
 alter table station_knots
 drop column next_cfg_error,
 drop column next_cfg_status,

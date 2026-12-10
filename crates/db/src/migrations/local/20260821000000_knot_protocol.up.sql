@@ -11,6 +11,7 @@ add column cfg_version bigint check (cfg_version > 0 and cfg_version <= next_cfg
 add column next_cfg_status knot_config_status not null default 'pending',
 add column next_cfg_error text;
 
+comment on table station_knots is 'Registry of Knots and their owning Hubs, with the desired and last confirmed configuration revisions.';
 comment on column station_knots.cfg_version is 'Latest configuration revision confirmed by the Knot. NULL until first confirmation.';
 comment on column station_knots.next_cfg_version is 'Configuration revision the Hub wants the Knot to apply. Equals cfg_version after confirmation.';
 
@@ -23,6 +24,7 @@ create table knot_message_receipts (
     processed_at timestamptz not null default now()
 );
 
+comment on table knot_message_receipts is 'Records processed Knot messages so the Hub can recognize duplicates and replay the original response when one exists.';
 comment on column knot_message_receipts.response_envelope is 'Original response to replay for a duplicate. NULL when processing produces no response.';
 
 create index knot_message_receipts_source_hardware_uid_idx
@@ -39,6 +41,8 @@ create table knot_config_deliveries (
     error text,
     created_at timestamptz not null default now()
 );
+
+comment on table knot_config_deliveries is 'Tracks the configuration snapshot and application status for each Hub delivery, correlated by the outbound envelope ID.';
 
 create index knot_config_deliveries_station_knot_id_idx
 on knot_config_deliveries (station_knot_id);
