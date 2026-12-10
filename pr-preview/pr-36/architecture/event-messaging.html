@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2a821f6d.js";
+            window.path_to_searchindex_js = "../searchindex-030c4468.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-736c1d48.js"></script>
@@ -211,7 +211,7 @@
 <p>For example, a minimal <code>Hello</code> from Knot <code>k1</code> uses event ID <code>00000000-0000-4000-8000-000000000000</code>, timestamp <code>0</code> (Unix epoch, for illustration), all four capabilities set to <code>false</code>, and no previously applied configuration version. The current encoder produces these 36 bytes, shown in hexadecimal:</p>
 <pre><code class="language-text">Frame header (4 bytes)
 41 52 4B                                        # frame identifier: ASCII "ARK"
-02                                              # protocol version: 2
+01                                              # protocol version: 1
 
 Postcard-encoded envelope (32 bytes)
 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 00 # id: the Hello message's EventId
@@ -224,7 +224,7 @@ Postcard-encoded envelope (32 bytes)
 </code></pre>
 <p>Only the first four bytes are the frame header. Everything after them belongs to the envelope, including its <code>Hello</code> payload. The constant frame identifier <code>ARK</code> identifies the format; the envelope’s <code>EventId</code> identifies this individual message.</p>
 <p>The payload is the nested value <code>KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Hello(...)))</code>. Postcard encodes each enum’s zero-based variant index: <code>Con</code>, <code>Control</code>, and <code>Hello</code> are each the first variant of their respective enum, so each tag is <code>00</code>. These tags describe one message; they do not mean that the payload is empty.</p>
-<p>Protocol enum variants are append-only within a version because Postcard encodes their discriminants. An incompatible representation requires a new protocol version and updated golden-frame tests. Version <strong>2</strong> introduces the delivery classification below; version 1 frames are explicitly rejected. Both peers must use version 2.</p>
+<p>Protocol enum variants are append-only within a version because Postcard encodes their discriminants. An incompatible representation after release requires a new protocol version and updated golden-frame tests. Both peers use the initial version <strong>1</strong>.</p>
 <h2 id="delivery-and-business-payload"><a class="header" href="#delivery-and-business-payload">Delivery And Business Payload</a></h2>
 <p><code>KnotMessage</code> separates delivery semantics from the business families in <code>KnotPayload</code>:</p>
 <div class="table-wrapper">
@@ -275,7 +275,7 @@ Postcard-encoded envelope (32 bytes)
 <p>Before sending configuration through <code>Ack::Hello</code> or <code>Configure</code>, the Hub records the issued <code>EventId</code>, Knot identity, version, and content in <code>knot_config_deliveries</code>. A confirmation must match that delivery and cannot contradict its previously accepted outcome. Late confirmations cannot decrease the applied version or replace the status of a newer desired version. Rejection preserves the last applied version, and startup preserves configuration state. The Knot rejects zero or older versions, identity changes, and different content with the same version.</p>
 <h2 id="local-sessions-and-presence"><a class="header" href="#local-sessions-and-presence">Local Sessions And Presence</a></h2>
 <p><code>TokioKnotSession</code> and <code>HubSession</code> run this exchange over the local bounded link without starting any sensor or actuator driver. Each <code>HubSession</code> manages communication with one Knot. Callers attach <code>EventRouter</code> subscribers before starting either session, publish through a session handle, and observe the latest connection state through <code>status()</code>. <code>HubRuntime</code> creates the Hub session; <code>TokioKnotRuntime</code> creates the Knot session and starts its sensor and actuator services.</p>
-<p>After the Hello acknowledgement, the Knot sends CON <code>Heartbeat</code> probes, answered by a correlated <code>Ack::Processed</code>. The default interval is five seconds, with a fifteen-second expiry, configurable through <code>KeepAliveConfig</code>. Each session tracks elapsed monotonic time; message timestamps remain wall-clock acquisition times. Heartbeats do not insert durable processing receipts or create sensors or measurements.</p>
+<p>After the Hello acknowledgement, the Knot sends CON <code>Heartbeat</code> probes, answered by a correlated <code>Ack::Processed</code>. The default interval is five seconds, with a fifteen-second expiry, configurable through <code>KeepAliveConfig</code>. Each session tracks elapsed time with a monotonic clock. Message timestamps use wall-clock time. Heartbeats do not insert durable processing receipts or create sensors or measurements.</p>
 <p>Connection state is volatile and distinct from the persisted Knot identity:</p>
 <ul>
 <li><code>Connecting</code>: waiting for the handshake;</li>
@@ -288,6 +288,7 @@ Postcard-encoded envelope (32 bytes)
 <p>Session handles provide local queue acceptance, not end-to-end delivery confirmation. The Knot handle’s nonblocking publish returns an unsent message on saturation or unsupported publication. ACKs belong to the protocol runtime. CON and NON application queues are separate so a full reliable outbox does not prevent best-effort sends. The current hardware adapter logs and discards a sensor message that cannot enter this queue; live-data prioritization and coalescing belong to the next sensor milestone. The Hub handle accepts <code>Configure</code> commands for its established peer, waits for queue capacity, and registers each delivery before enqueueing it. The legacy hardware services remain running if the communication session closes, with their last applied configuration; explicit runtime shutdown stops their parent tasks. The sensor service’s internal task shutdown is a separate lifecycle improvement.</p>
 <h2 id="sensor-messages"><a class="header" href="#sensor-messages">Sensor Messages</a></h2>
 <p>Sensor discovery, provisioning conflicts, provisioning, and measurements use <code>KnotSensorMessage</code>. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.</p>
+<p>Each measurement has a <code>measured_at</code> timestamp in Unix milliseconds (UTC), which the Knot captures when the sensor read completes. The Hub preserves that timestamp for time-series queries and records its own <code>received_at</code> separately. The difference includes time spent in queues and transport as well as any offset between the two clocks.</p>
 <p>The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends <code>Ack::Processed</code> after commit. When an event ID arrives again, the Hub compares the full decoded envelope with <code>received_envelope</code>. A match replays the original <code>response_envelope</code> if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave <code>response_envelope</code> empty.</p>
 <p>An invalid sensor identity or non-finite measurement produces <code>Ack::Rejected(InvalidPayload)</code> for a CON. The whole batch rolls back, including its receipt and sensor registrations; the registry cache changes only after commit. Database failures remain retryable and produce no ACK.</p>
 <h2 id="retry-and-failure-semantics"><a class="header" href="#retry-and-failure-semantics">Retry And Failure Semantics</a></h2>
