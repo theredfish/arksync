@@ -38,6 +38,7 @@ pub(super) fn knot_sensor_message(event: SensorEvent) -> KnotSensorMessage {
                     sensor: sensor_descriptor(recorded.sensor),
                     value: recorded.measurement.value,
                     unit: measurement_unit(recorded.measurement.unit),
+                    measured_at: recorded.measurement.measured_at,
                 }],
             })
         }

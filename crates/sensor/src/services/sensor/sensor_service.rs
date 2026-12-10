@@ -277,7 +277,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             event_id_from_counter(self.event_counter),
             (),
-            timestamp_now(),
+            measurement.measurement.measured_at,
             SensorEvent::SensorMeasurementRecorded(measurement),
         ));
     }

@@ -43,7 +43,7 @@ pub(super) async fn handle_sensor_measurement_recorded(
         kind: sensor_measurement.sensor.kind,
         value: sensor_measurement.measurement.value,
         unit: sensor_measurement.measurement.unit,
-        measured_at: event.occurred_at,
+        measured_at: sensor_measurement.measurement.measured_at,
         received_at,
     };
     let measurement = record_sensor_measurement(pool, input)
@@ -63,7 +63,6 @@ pub(super) async fn handle_sensor_measurement_recorded(
         event.source.clone(),
         sensor_id,
         sensor_measurement.clone(),
-        event.occurred_at,
         received_at,
     );
 

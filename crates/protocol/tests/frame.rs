@@ -64,7 +64,7 @@ fn heartbeat_and_its_correlated_ack_round_trip() {
 }
 
 #[test]
-fn hello_frame_has_a_stable_v2_representation() {
+fn hello_frame_has_a_stable_v1_representation() {
     let envelope = hello_envelope();
     let mut buffer = [0; 256];
 
@@ -73,7 +73,7 @@ fn hello_frame_has_a_stable_v2_representation() {
     assert_eq!(
         frame,
         &[
-            65, 82, 75, 2, 1, 1, 1, 1, 1, 1, 65, 1, 129, 1, 1, 1, 1, 1, 1, 1, 1, 10, 107, 110, 111,
+            65, 82, 75, 1, 1, 1, 1, 1, 1, 1, 65, 1, 129, 1, 1, 1, 1, 1, 1, 1, 1, 10, 107, 110, 111,
             116, 45, 114, 112, 105, 45, 49, 128, 128, 217, 235, 204, 103, 0, 0, 0, 10, 107, 110,
             111, 116, 45, 114, 112, 105, 45, 49, 1, 1, 0, 1, 1, 7,
         ]
@@ -124,22 +124,9 @@ fn protocol_config_defines_the_frame_format() {
     let config = CONFIG.load();
 
     assert_eq!(config.frame_magic, *b"ARK");
-    assert_eq!(config.protocol_version, 2);
-    assert_eq!(config.supported_versions, &[2]);
+    assert_eq!(config.protocol_version, 1);
+    assert_eq!(config.supported_versions, &[1]);
     assert!(config.supports_version(config.protocol_version));
-}
-
-#[test]
-fn version_one_frames_are_rejected_before_decoding_the_changed_payload() {
-    let old_hello = [
-        65, 82, 75, 1, 1, 1, 1, 1, 1, 1, 65, 1, 129, 1, 1, 1, 1, 1, 1, 1, 1, 10, 107, 110, 111,
-        116, 45, 114, 112, 105, 45, 49, 128, 128, 217, 235, 204, 103, 0, 0, 10, 107, 110, 111, 116,
-        45, 114, 112, 105, 45, 49, 1, 1, 0, 1, 1, 7,
-    ];
-    assert_eq!(
-        decode_frame::<KnotMessage>(&old_hello),
-        Err(ProtocolFrameError::UnsupportedVersion(1))
-    );
 }
 
 #[test]
@@ -170,7 +157,7 @@ fn documented_minimal_hello_matches_the_wire_format() {
     assert_eq!(
         encode_frame(&envelope, &mut buffer).unwrap(),
         &[
-            0x41, 0x52, 0x4b, 0x02, 0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 1, 2,
+            0x41, 0x52, 0x4b, 0x01, 0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 1, 2,
             0x6b, 0x31, 0, 0, 0, 0, 2, 0x6b, 0x31, 0, 0, 0, 0, 0,
         ]
     );

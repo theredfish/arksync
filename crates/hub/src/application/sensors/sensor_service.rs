@@ -218,7 +218,6 @@ impl HubService {
         source: KnotEventSource,
         sensor_id: SensorId,
         event: SensorMeasurementRecorded,
-        measured_at: Timestamp,
         received_at: Timestamp,
     ) {
         self.sensor_measurements.push(SensorMeasurement {
@@ -227,7 +226,7 @@ impl HubService {
             kind: event.sensor.kind,
             value: event.measurement.value,
             unit: event.measurement.unit,
-            measured_at,
+            measured_at: event.measurement.measured_at,
             received_at,
         });
     }

@@ -11,7 +11,7 @@ use arksync_protocol::knot::{
     KnotSensorConnection, KnotSensorDescriptor, KnotSensorKind, KnotSensorMeasurement,
     KnotSensorMeasurementBatch, KnotSensorMessage, KnotSerialPort,
 };
-use arksync_protocol::ArkSyncActor;
+use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor};
 
 fn timestamp(unix_millis: i64) -> Timestamp {
     Timestamp::from_unix_millis(unix_millis)
@@ -72,6 +72,7 @@ fn measurement(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
                     },
                     value: 28.8,
                     unit: KnotMeasurementUnit::Celsius,
+                    measured_at: timestamp(1_779_999_999_500),
                 }],
             },
         ))),
@@ -293,14 +294,29 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     txn.commit().await?;
     let mut sensor_registry = SensorRegistry::load(&pool).await?;
     let measurement_id = EventId::from_bytes([6; 16]);
-    let event = measurement(measurement_id, "arksync-local-knot");
+    let mut event = measurement(measurement_id, "arksync-local-knot");
+    let first_measured_at = timestamp(1_779_996_000_000);
+    let second_measured_at = timestamp(1_779_996_061_234);
+    let received_at = timestamp(1_780_000_000_100);
+    let KnotMessage::Con(KnotPayload::Sensor(KnotSensorMessage::Measurements(batch))) =
+        &mut event.payload
+    else {
+        unreachable!();
+    };
+    batch.measurements[0].measured_at = first_measured_at;
+    let mut later = batch.measurements[0].clone();
+    later.measured_at = second_measured_at;
+    batch.measurements.push(later);
+    let mut buffer = [0; 512];
+    let frame = encode_frame(&event, &mut buffer).expect("encode buffered measurements");
+    let event: KnotEnvelope = decode_frame(frame).expect("decode buffered measurements");
 
     let first = handle_knot_protocol_event(
         &pool,
         &event,
         EventId::from_bytes([7; 16]),
-        timestamp(1_780_000_000_100),
-        timestamp(1_780_000_000_100),
+        received_at,
+        received_at,
         &mut sensor_registry,
     )
     .await?;
@@ -313,19 +329,30 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
         &mut sensor_registry,
     )
     .await?;
-    let measurement_count: i64 =
-        sqlx::query_scalar("select count(*) from sensor_measurements where event_id = $1")
-            .bind(measurement_id.uuid_v4())
-            .fetch_one(&pool)
-            .await?;
+    let timestamps: Vec<(i64, i64)> = sqlx::query_as(
+        "select (extract(epoch from measured_at) * 1000)::bigint,
+                (extract(epoch from received_at) * 1000)::bigint
+         from sensor_measurements where event_id = $1 order by measured_at",
+    )
+    .bind(measurement_id.uuid_v4())
+    .fetch_all(&pool)
+    .await?;
     let sensor_count: i64 =
         sqlx::query_scalar("select count(*) from sensors where device_uid = 'rkfTHk12L9ZCY39z'")
             .fetch_one(&pool)
             .await?;
 
-    assert_eq!(first.sensor_events.len(), 1);
+    assert_eq!(first.sensor_events.len(), 2);
+    assert_eq!(first.sensor_events[0].occurred_at, first_measured_at);
+    assert_eq!(first.sensor_events[1].occurred_at, second_measured_at);
     assert!(duplicate.sensor_events.is_empty());
-    assert_eq!(measurement_count, 1);
+    assert_eq!(
+        timestamps,
+        vec![
+            (first_measured_at.unix_millis, received_at.unix_millis),
+            (second_measured_at.unix_millis, received_at.unix_millis),
+        ]
+    );
     assert_eq!(sensor_count, 1);
     assert!(matches!(
         duplicate.response.map(|response| response.payload),

@@ -46,7 +46,7 @@ For example, a minimal `Hello` from Knot `k1` uses event ID `00000000-0000-4000-
 ```text
 Frame header (4 bytes)
 41 52 4B                                        # frame identifier: ASCII "ARK"
-02                                              # protocol version: 2
+01                                              # protocol version: 1
 
 Postcard-encoded envelope (32 bytes)
 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 00 # id: the Hello message's EventId
@@ -62,7 +62,7 @@ Only the first four bytes are the frame header. Everything after them belongs to
 
 The payload is the nested value `KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Hello(...)))`. Postcard encodes each enum's zero-based variant index: `Con`, `Control`, and `Hello` are each the first variant of their respective enum, so each tag is `00`. These tags describe one message; they do not mean that the payload is empty.
 
-Protocol enum variants are append-only within a version because Postcard encodes their discriminants. An incompatible representation requires a new protocol version and updated golden-frame tests. Version **2** introduces the delivery classification below; version 1 frames are explicitly rejected. Both peers must use version 2.
+Protocol enum variants are append-only within a version because Postcard encodes their discriminants. An incompatible representation after release requires a new protocol version and updated golden-frame tests. Both peers use the initial version **1**.
 
 ## Delivery And Business Payload
 
@@ -121,7 +121,7 @@ Before sending configuration through `Ack::Hello` or `Configure`, the Hub record
 
 `TokioKnotSession` and `HubSession` run this exchange over the local bounded link without starting any sensor or actuator driver. Each `HubSession` manages communication with one Knot. Callers attach `EventRouter` subscribers before starting either session, publish through a session handle, and observe the latest connection state through `status()`. `HubRuntime` creates the Hub session; `TokioKnotRuntime` creates the Knot session and starts its sensor and actuator services.
 
-After the Hello acknowledgement, the Knot sends CON `Heartbeat` probes, answered by a correlated `Ack::Processed`. The default interval is five seconds, with a fifteen-second expiry, configurable through `KeepAliveConfig`. Each session tracks elapsed monotonic time; message timestamps remain wall-clock acquisition times. Heartbeats do not insert durable processing receipts or create sensors or measurements.
+After the Hello acknowledgement, the Knot sends CON `Heartbeat` probes, answered by a correlated `Ack::Processed`. The default interval is five seconds, with a fifteen-second expiry, configurable through `KeepAliveConfig`. Each session tracks elapsed time with a monotonic clock. Message timestamps use wall-clock time. Heartbeats do not insert durable processing receipts or create sensors or measurements.
 
 Connection state is volatile and distinct from the persisted Knot identity:
 
@@ -139,6 +139,8 @@ Session handles provide local queue acceptance, not end-to-end delivery confirma
 ## Sensor Messages
 
 Sensor discovery, provisioning conflicts, provisioning, and measurements use `KnotSensorMessage`. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.
+
+Each measurement has a `measured_at` timestamp in Unix milliseconds (UTC), which the Knot captures when the sensor read completes. The Hub preserves that timestamp for time-series queries and records its own `received_at` separately. The difference includes time spent in queues and transport as well as any offset between the two clocks.
 
 The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends `Ack::Processed` after commit. When an event ID arrives again, the Hub compares the full decoded envelope with `received_envelope`. A match replays the original `response_envelope` if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave `response_envelope` empty.
 

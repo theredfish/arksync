@@ -97,7 +97,7 @@ pub(super) async fn handle_knot_sensor_protocol(
                         kind: sensor.kind,
                         value: measurement.value,
                         unit: measurement_unit(measurement.unit),
-                        measured_at: occurred_at,
+                        measured_at: measurement.measured_at,
                         received_at,
                     },
                 )
@@ -107,13 +107,14 @@ pub(super) async fn handle_knot_sensor_protocol(
                 projected_events.push(EventEnvelope::new_with_id(
                     event_id,
                     source.clone(),
-                    occurred_at,
+                    measurement.measured_at,
                     SensorEvent::SensorMeasurementRecorded(SensorMeasurementRecorded {
                         device_uid,
                         sensor: sensor.clone(),
                         measurement: SensorMeasurement {
                             value: measurement.value,
                             unit: measurement_unit(measurement.unit),
+                            measured_at: measurement.measured_at,
                         },
                     }),
                 ));
