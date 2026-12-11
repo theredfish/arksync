@@ -87,12 +87,16 @@ impl HubKnotSessionHandle {
     }
 }
 
-/// Hub-side session with one Knot, using the production transactional handlers.
+/// Runs on the Hub and manages communication with a single Knot.
 ///
-/// Registration is durable; liveness and subscriptions belong to this session.
-/// Accepted protocol messages and committed sensor projections are routed to
-/// subscribers. Sends do not await transport capacity; reception is paused when
-/// the bounded response queue fills, while cancellation and expiry remain active.
+/// The session identifies the Knot from its `Hello`, tracks its presence, processes
+/// incoming messages, and sends configuration commands. Registration is durable.
+/// Presence and subscriptions belong to this session.
+///
+/// The session dispatches accepted protocol messages and committed sensor
+/// events to subscribers. Sends use nonblocking transport operations. Reception
+/// pauses when the bounded response queue fills, while cancellation and expiry
+/// remain active.
 pub struct HubKnotSession {
     pool: PgPool,
     link: TokioMessageLink<KnotEnvelope>,

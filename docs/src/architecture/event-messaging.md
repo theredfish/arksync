@@ -119,7 +119,9 @@ Before sending configuration through `Ack::Hello` or `Configure`, the Hub record
 
 ## Local Sessions And Presence
 
-`TokioKnotSession` and `HubKnotSession` run this exchange over the local bounded link without starting any sensor or actuator driver. Each `HubKnotSession` manages communication with one Knot. Callers attach `EventRouter` subscribers before starting either session, publish through a session handle, and observe the latest connection state through `status()`. `HubRuntime` creates the Hub session; `TokioKnotRuntime` creates the Knot session and starts its sensor and actuator services.
+A `HubKnotSession` runs on the Hub and manages its communication with a single Knot. It identifies the Knot from its `Hello`, tracks its presence, processes incoming messages, and sends configuration commands. A Hub serving several Knots uses a separate session for each connection. `TokioKnotSession` runs at the other end of the link on the Knot.
+
+Both sessions can run over the local bounded link independently of the sensor and actuator drivers. Callers attach `EventRouter` subscribers before starting a session, publish through its handle, and observe the connection state through `status()`. In the local deployment, `HubRuntime` creates one session for its local Knot. `TokioKnotRuntime` creates the Knot session and starts its sensor and actuator services.
 
 After the Hello acknowledgement, the Knot sends CON `Heartbeat` probes, answered by a correlated `Ack::Processed`. The default interval is five seconds, with a fifteen-second expiry, configurable through `KeepAliveConfig`. Each session tracks elapsed time with a monotonic clock. Message timestamps use wall-clock time. Heartbeats do not insert durable processing receipts or create sensors or measurements.
 
