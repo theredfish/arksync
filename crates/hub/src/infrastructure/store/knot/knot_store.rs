@@ -6,9 +6,10 @@ use sqlx::{PgExecutor, PgTransaction};
 
 use crate::infrastructure::store::KnotRecord;
 
-#[derive(Debug)]
+#[arksync_macros::error]
 pub enum KnotStoreError {
     NotFound,
+    #[from(skip)]
     Database(sqlx::Error),
 }
 

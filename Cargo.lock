@@ -272,6 +272,7 @@ name = "arksync-macros"
 version = "0.1.0"
 dependencies = [
  "arksync-utils",
+ "derive_more 2.1.1",
  "proc-macro2",
  "quote",
  "serde",

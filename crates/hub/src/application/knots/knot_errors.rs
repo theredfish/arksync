@@ -4,26 +4,10 @@
 
 use crate::application::HubActuatorError;
 use crate::infrastructure::store::{KnotMessageStoreError, KnotStoreError};
-use derive_more::From;
-use std::fmt;
 
-#[derive(Debug, From)]
+#[arksync_macros::error]
 pub enum HubKnotError {
     KnotStore(KnotStoreError),
     KnotMessageStore(KnotMessageStoreError),
     HubActuator(HubActuatorError),
 }
-
-impl fmt::Display for HubKnotError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            HubKnotError::KnotStore(err) => write!(f, "knot store error: {err:?}"),
-            HubKnotError::KnotMessageStore(err) => {
-                write!(f, "knot message store error: {err:?}")
-            }
-            HubKnotError::HubActuator(err) => write!(f, "hub actuator error: {err}"),
-        }
-    }
-}
-
-impl std::error::Error for HubKnotError {}

@@ -6,23 +6,16 @@ use sqlx::PgExecutor;
 
 use crate::infrastructure::store::{NewSensorRecord, SensorRecord};
 use arksync_utils::uuid::Uuid;
-use std::fmt;
+use derive_more::Display;
 
-#[derive(Debug)]
+#[derive(Debug, Display)]
 pub enum SensorStoreError {
+    #[display("sensor not found")]
     NotFound,
+    #[display("sensor already exists")]
     AlreadyExists,
+    #[display("sensor database error")]
     Database(sqlx::Error),
-}
-
-impl fmt::Display for SensorStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            SensorStoreError::NotFound => f.write_str("sensor not found"),
-            SensorStoreError::AlreadyExists => f.write_str("sensor already exists"),
-            SensorStoreError::Database(_) => f.write_str("sensor database error"),
-        }
-    }
 }
 
 impl std::error::Error for SensorStoreError {}

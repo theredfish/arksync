@@ -16,7 +16,6 @@ use crate::application::{HubSensorEventEnvelope, SensorRegistry};
 use crate::config::CONFIG;
 use crate::infrastructure::store::{
     claim_knot_message, knot as knot_store, save_knot_message_response, KnotMessageClaim,
-    KnotMessageStoreError,
 };
 
 use super::knot_sensor_protocol::{handle_knot_sensor_protocol, InvalidSensorPayload};
@@ -85,7 +84,7 @@ pub async fn handle_knot_protocol_event(
         .wrap_err("failed to begin Knot protocol transaction")?;
     match claim_knot_message(&mut txn, event)
         .await
-        .map_err(message_store_error)?
+        .wrap_err("failed to record Knot message receipt")?
     {
         KnotMessageClaim::Replay(response) => {
             txn.rollback().await?;
@@ -285,8 +284,4 @@ fn response(event_id: EventId, occurred_at: Timestamp, ack: KnotAck) -> KnotEnve
         occurred_at,
         KnotMessage::Ack(ack),
     )
-}
-
-fn message_store_error(error: KnotMessageStoreError) -> eyre::Report {
-    eyre::eyre!("Knot message store error: {error:?}")
 }

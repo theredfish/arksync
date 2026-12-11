@@ -218,16 +218,8 @@ fn measurement_unit(unit: KnotMeasurementUnit) -> MeasurementUnit {
     }
 }
 
-#[derive(Debug)]
+#[arksync_macros::error]
 pub(super) struct InvalidSensorPayload;
-
-impl core::fmt::Display for InvalidSensorPayload {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        formatter.write_str("invalid Knot sensor payload")
-    }
-}
-
-impl std::error::Error for InvalidSensorPayload {}
 
 fn device_uid(value: &str) -> Result<DeviceUid> {
     DeviceUid::try_from(value).map_err(|_| InvalidSensorPayload.into())

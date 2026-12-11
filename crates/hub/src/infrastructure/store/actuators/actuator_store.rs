@@ -3,30 +3,18 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use sqlx::PgExecutor;
-use std::fmt;
 
 use crate::infrastructure::store::{
     ActuatorRecord, ActuatorRuleRecord, NewActuatorRecord, NewActuatorRuleRecord,
 };
 
-#[derive(Debug)]
+#[arksync_macros::error]
 pub enum ActuatorStoreError {
     NotFound,
     AlreadyExists,
+    #[from(skip)]
     Database(sqlx::Error),
 }
-
-impl fmt::Display for ActuatorStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotFound => f.write_str("actuator not found"),
-            Self::AlreadyExists => f.write_str("actuator already exists"),
-            Self::Database(err) => write!(f, "actuator database error: {err}"),
-        }
-    }
-}
-
-impl std::error::Error for ActuatorStoreError {}
 
 impl From<sqlx::Error> for ActuatorStoreError {
     fn from(err: sqlx::Error) -> Self {

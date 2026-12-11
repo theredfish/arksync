@@ -4,8 +4,18 @@
 
 use proc_macro::TokenStream;
 
+mod error_macro;
 mod test_macro;
 mod uuid_v4_macro;
+
+/// Derives `Debug` and `From` for an error type and uses its debug format for `Display`.
+///
+/// The consuming crate must enable the `from` feature of `derive_more`.
+/// Use `#[from(skip)]` on a variant with a custom conversion.
+#[proc_macro_attribute]
+pub fn error(attr: TokenStream, item: TokenStream) -> TokenStream {
+    error_macro::expand(attr, item)
+}
 
 #[proc_macro_derive(UuidV4)]
 pub fn derive_uuid_v4(input: TokenStream) -> TokenStream {

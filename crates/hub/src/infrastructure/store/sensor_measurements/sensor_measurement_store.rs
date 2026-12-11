@@ -5,29 +5,10 @@
 use sqlx::PgExecutor;
 
 use crate::infrastructure::store::SensorMeasurementRecord;
-use std::fmt;
 
-#[derive(Debug)]
+#[arksync_macros::error]
 pub enum SensorMeasurementStoreError {
     Database(sqlx::Error),
-}
-
-impl fmt::Display for SensorMeasurementStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            SensorMeasurementStoreError::Database(_) => {
-                f.write_str("sensor measurement database error")
-            }
-        }
-    }
-}
-
-impl std::error::Error for SensorMeasurementStoreError {}
-
-impl From<sqlx::Error> for SensorMeasurementStoreError {
-    fn from(err: sqlx::Error) -> Self {
-        SensorMeasurementStoreError::Database(err)
-    }
 }
 
 pub async fn insert_sensor_measurement(
