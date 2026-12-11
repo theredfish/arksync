@@ -29,7 +29,7 @@ const DATABASE_OPERATION_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Live state of a single peer, separate from the Knot record in PostgreSQL.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct HubSessionStatus {
+pub struct HubKnotSessionStatus {
     pub connection: ConnectionState,
     pub hardware_uid: Option<String>,
     pub knot_id: Option<[u8; 16]>,
@@ -37,13 +37,13 @@ pub struct HubSessionStatus {
 }
 
 #[derive(Clone)]
-pub struct HubSessionHandle {
+pub struct HubKnotSessionHandle {
     pool: PgPool,
     outgoing: mpsc::Sender<KnotEnvelope>,
-    status: watch::Receiver<HubSessionStatus>,
+    status: watch::Receiver<HubKnotSessionStatus>,
 }
 
-impl HubSessionHandle {
+impl HubKnotSessionHandle {
     /// Register and queue a Configure command for retransmission until confirmed.
     /// Success accepts it locally; it does not confirm application by the Knot.
     pub async fn send(&self, message: KnotEnvelope) -> Result<()> {
@@ -82,7 +82,7 @@ impl HubSessionHandle {
         Ok(())
     }
 
-    pub fn status(&self) -> watch::Receiver<HubSessionStatus> {
+    pub fn status(&self) -> watch::Receiver<HubKnotSessionStatus> {
         self.status.clone()
     }
 }
@@ -93,20 +93,20 @@ impl HubSessionHandle {
 /// Accepted protocol messages and committed sensor projections are routed to
 /// subscribers. Sends do not await transport capacity; reception is paused when
 /// the bounded response queue fills, while cancellation and expiry remain active.
-pub struct HubSession {
+pub struct HubKnotSession {
     pool: PgPool,
     link: TokioMessageLink<KnotEnvelope>,
     sensors: SensorRegistry,
     presence: PeerPresence,
     keep_alive_config: KeepAliveConfig,
-    status: watch::Sender<HubSessionStatus>,
-    handle: HubSessionHandle,
+    status: watch::Sender<HubKnotSessionStatus>,
+    handle: HubKnotSessionHandle,
     outgoing: mpsc::Receiver<KnotEnvelope>,
     events: EventRouter<KnotMessage, ArkSyncActor>,
     sensor_events: EventRouter<SensorEvent, KnotEventSource>,
 }
 
-impl HubSession {
+impl HubKnotSession {
     pub async fn new(
         pool: PgPool,
         link: TokioMessageLink<KnotEnvelope>,
@@ -114,7 +114,7 @@ impl HubSession {
     ) -> Result<Self> {
         let sensors = SensorRegistry::load(&pool).await?;
         let (outgoing, receiver) = mpsc::channel(PENDING_RESPONSE_CAPACITY);
-        let (status, status_rx) = watch::channel(HubSessionStatus::default());
+        let (status, status_rx) = watch::channel(HubKnotSessionStatus::default());
         Ok(Self {
             pool: pool.clone(),
             link,
@@ -122,7 +122,7 @@ impl HubSession {
             keep_alive_config,
             presence: PeerPresence::default(),
             status,
-            handle: HubSessionHandle {
+            handle: HubKnotSessionHandle {
                 pool,
                 outgoing,
                 status: status_rx,
@@ -133,7 +133,7 @@ impl HubSession {
         })
     }
 
-    pub fn handle(&self) -> HubSessionHandle {
+    pub fn handle(&self) -> HubKnotSessionHandle {
         self.handle.clone()
     }
 
@@ -333,7 +333,7 @@ impl HubSession {
     }
 }
 
-fn update_connection(status: &watch::Sender<HubSessionStatus>, presence: &PeerPresence) {
+fn update_connection(status: &watch::Sender<HubKnotSessionStatus>, presence: &PeerPresence) {
     status.send_if_modified(|status| {
         let next = presence.state();
         if status.connection == next {

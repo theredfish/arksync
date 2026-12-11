@@ -19,8 +19,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::application::{
     ensure_local_demo_temperature_relay_rule, handle_actuator_runtime_event,
-    knot_protocol_config_for_hardware_uid, HubSensorEventEnvelope, HubService, HubSession,
-    HubSessionHandle,
+    knot_protocol_config_for_hardware_uid, HubKnotSession, HubKnotSessionHandle,
+    HubSensorEventEnvelope, HubService,
 };
 use crate::config::CONFIG;
 use crate::infrastructure::store::knot as knot_store;
@@ -47,7 +47,7 @@ impl HubRuntime {
         let _shutdown_on_drop = shutdown.clone().drop_guard();
         let (hub_link, knot_link) = local_tokio_message_link::<KnotEnvelope>(100);
         let mut session =
-            HubSession::new(pool.clone(), hub_link, KeepAliveConfig::default()).await?;
+            HubKnotSession::new(pool.clone(), hub_link, KeepAliveConfig::default()).await?;
         let session_handle = session.handle();
         let (sensor_event_tx, mut sensor_event_rx) = tokio::sync::mpsc::channel(100);
         session.subscribe_sensors(move |event: &HubSensorEventEnvelope| {
@@ -120,7 +120,7 @@ impl HubRuntime {
 async fn maybe_configure_local_demo_actuator(
     pool: &sqlx::PgPool,
     event: &crate::application::HubSensorEventEnvelope,
-    session: &HubSessionHandle,
+    session: &HubKnotSessionHandle,
     configured: &mut bool,
 ) -> Result<()> {
     if *configured {

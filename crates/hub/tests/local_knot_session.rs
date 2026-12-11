@@ -5,7 +5,7 @@
 use arksync_event_router::{EventEnvelope, EventHandlerError, EventId, Timestamp};
 use arksync_hub::infrastructure::store::knot::{self as knot_store, KnotConfigStatus};
 use arksync_hub::{
-    knot_protocol_config_for_hardware_uid, list_knots, setup_local_station, HubSession,
+    knot_protocol_config_for_hardware_uid, list_knots, setup_local_station, HubKnotSession,
 };
 use arksync_knot::application::{
     local_tokio_message_link, ConnectionState, KeepAliveConfig, MessageLink, RetryPolicy,
@@ -58,7 +58,7 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
         for round in 0..2 {
             // Use the production sessions and handlers, not direct handler calls.
             let (hub_link, knot_link) = local_tokio_message_link(1);
-            let mut hub = HubSession::new(pool.clone(), hub_link, keep_alive_config).await?;
+            let mut hub = HubKnotSession::new(pool.clone(), hub_link, keep_alive_config).await?;
             let hub_handle = hub.handle();
             let hub_status = hub_handle.status();
             let (hub_events_tx, mut hub_events) = mpsc::channel(64);
@@ -155,7 +155,7 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
 }
 
 #[arksync_testing::test]
-async fn hub_session_handles_duplicate_hello_presence_expiry_and_recovery(
+async fn hub_knot_session_handles_duplicate_hello_presence_expiry_and_recovery(
     pool: arksync_testing::PgPool,
 ) -> eyre::Result<()> {
     let mut txn = pool.begin().await?;
@@ -168,7 +168,7 @@ async fn hub_session_handles_duplicate_hello_presence_expiry_and_recovery(
             hardware_uid: hardware_uid.into(),
         };
         let (hub_link, mut peer) = local_tokio_message_link(1);
-        let hub = HubSession::new(
+        let hub = HubKnotSession::new(
             pool.clone(),
             hub_link,
             KeepAliveConfig::new(50, 300).unwrap(),
@@ -271,7 +271,8 @@ async fn configure_ack_bypasses_a_full_outbox_and_replays_after_loss(
         // Interpose two local endpoints to control delivery order between production sessions.
         let (hub_link, mut hub_peer) = local_tokio_message_link(2);
         let (mut knot_peer, knot_link) = local_tokio_message_link(2);
-        let mut hub = HubSession::new(pool.clone(), hub_link, KeepAliveConfig::default()).await?;
+        let mut hub =
+            HubKnotSession::new(pool.clone(), hub_link, KeepAliveConfig::default()).await?;
         let (committed_tx, mut committed) = mpsc::channel(32);
         hub.subscribe(move |event: &KnotEnvelope| {
             committed_tx
@@ -431,7 +432,7 @@ async fn database_waits_do_not_block_presence_expiry_or_shutdown(
             .connect_with((*pool.connect_options()).clone())
             .await?;
         let (hub_link, mut peer) = local_tokio_message_link(2);
-        let hub = HubSession::new(
+        let hub = HubKnotSession::new(
             single.clone(),
             hub_link,
             KeepAliveConfig::new(50, 150).unwrap(),
@@ -490,7 +491,7 @@ async fn cancellation_during_sql_rolls_back_configuration_confirmation(
     timeout(Duration::from_secs(5), async {
         let (link, mut peer) = local_tokio_message_link(2);
         let hub =
-            HubSession::new(pool.clone(), link, KeepAliveConfig::new(50, 200).unwrap()).await?;
+            HubKnotSession::new(pool.clone(), link, KeepAliveConfig::new(50, 200).unwrap()).await?;
         let mut status = hub.handle().status();
         let shutdown = CancellationToken::new();
         let _guard = shutdown.clone().drop_guard();
@@ -571,8 +572,8 @@ async fn database_deadline_releases_the_session_without_acknowledging_unfinished
             .connect_with((*pool.connect_options()).clone())
             .await?;
         let (link, mut peer) = local_tokio_message_link(2);
-        let hub =
-            HubSession::new(single.clone(), link, KeepAliveConfig::new(50, 200).unwrap()).await?;
+        let hub = HubKnotSession::new(single.clone(), link, KeepAliveConfig::new(50, 200).unwrap())
+            .await?;
         let shutdown = CancellationToken::new();
         let _guard = shutdown.clone().drop_guard();
         let mut tasks = JoinSet::new();
