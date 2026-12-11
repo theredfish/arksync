@@ -97,7 +97,9 @@ mod tests {
 
         let report = router.publish(&event);
 
-        assert_eq!(report, DispatchReport::default());
+        assert_eq!(report.matched, 0);
+        assert_eq!(report.delivered, 0);
+        assert_eq!(report.rejected, 0);
     }
 
     #[test]
