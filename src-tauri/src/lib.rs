@@ -22,6 +22,8 @@ const TEMPERATURE_LIVE_WINDOW: Duration = Duration::from_secs(15);
 pub fn builder() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::<tauri::Wry>::default()
         .setup(|app| {
+            arksync_db::CONFIG.load()?;
+            arksync_hub::config::CONFIG.load()?;
             tauri::async_runtime::block_on(async {
                 arksync_db::run().await?;
                 let mut txn = arksync_db::pool().begin().await?;

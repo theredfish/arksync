@@ -18,6 +18,8 @@ impl DbCommand {
 }
 
 async fn reset_db() -> eyre::Result<()> {
+    arksync_db::CONFIG.load()?;
+    arksync_hub::config::CONFIG.load()?;
     let pool = arksync_db::pool();
     arksync_db::reset_public_schema(pool).await?;
     let mut txn = pool.begin().await?;

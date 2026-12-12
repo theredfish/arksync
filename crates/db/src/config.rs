@@ -2,9 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use std::sync::LazyLock;
+use arksync_config::ConfigHandler;
 
-pub static CONFIG: LazyLock<Config> = LazyLock::new(Config::default);
+pub static CONFIG: ConfigHandler<Config> = ConfigHandler::new(development);
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -16,15 +16,13 @@ pub struct Config {
     pub pg_max_connections: u32,
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            pg_db: "arksync".to_string(),
-            pg_host: "localhost".to_string(),
-            pg_port: 5433,
-            pg_user: "admin".to_string(),
-            pg_password: "admin".to_string(),
-            pg_max_connections: 5,
-        }
+fn development() -> Config {
+    Config {
+        pg_db: "arksync".to_string(),
+        pg_host: "localhost".to_string(),
+        pg_port: 5433,
+        pg_user: "admin".to_string(),
+        pg_password: "admin".to_string(),
+        pg_max_connections: 5,
     }
 }

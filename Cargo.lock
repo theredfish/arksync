@@ -201,9 +201,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "arksync-config"
+version = "0.1.0"
+
+[[package]]
 name = "arksync-db"
 version = "0.1.0"
 dependencies = [
+ "arksync-config",
  "eyre",
  "sqlx",
  "tokio",
@@ -227,6 +232,7 @@ dependencies = [
 name = "arksync-hub"
 version = "0.1.0"
 dependencies = [
+ "arksync-config",
  "arksync-db",
  "arksync-event-router",
  "arksync-knot",
