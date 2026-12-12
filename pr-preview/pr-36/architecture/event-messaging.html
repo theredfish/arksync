@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-658f6785.js";
+            window.path_to_searchindex_js = "../searchindex-54fdad4e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-736c1d48.js"></script>
@@ -305,6 +305,7 @@ Postcard-encoded envelope (32 bytes)
 <p>Session handles provide local queue acceptance, not end-to-end delivery confirmation. The Knot handle’s nonblocking publish returns an unsent message on saturation or unsupported publication. ACKs belong to the protocol runtime. CON and NON application queues are separate so a full reliable outbox does not prevent best-effort sends. The hardware adapters log and discard sensor or actuator reports that cannot enter this queue; live-data prioritization and coalescing belong to the next sensor milestone. The Hub handle accepts <code>Configure</code> commands for its established peer, waits for queue capacity, and registers each delivery before enqueueing it. The hardware services remain running if the communication session closes, with their last applied configuration; explicit runtime shutdown stops their parent tasks. The sensor service’s internal task shutdown is a separate lifecycle improvement.</p>
 <h2 id="sensor-messages"><a class="header" href="#sensor-messages">Sensor Messages</a></h2>
 <p>Sensor discovery, provisioning conflicts, provisioning, and measurements use <code>KnotSensorMessage</code>. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.</p>
+<p>Event envelopes and sensor readings share <code>arksync_utils::time::Timestamp</code>. Its <code>from_unix_millis</code> constructor works in <code>no_std</code> with a value supplied by the device. The <code>std</code> feature also provides <code>Timestamp::now()</code> for reading the host clock.</p>
 <p>Each measurement has a <code>measured_at</code> timestamp in Unix milliseconds (UTC), which the Knot captures when the sensor read completes. The Hub preserves that timestamp for time-series queries and records its own <code>received_at</code> separately. The difference includes time spent in queues and transport as well as any offset between the two clocks.</p>
 <p>The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends <code>Ack::Processed</code> after commit. When an event ID arrives again, the Hub compares the full decoded envelope with <code>received_envelope</code>. A match replays the original <code>response_envelope</code> if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave <code>response_envelope</code> empty.</p>
 <p>An invalid sensor identity or non-finite measurement produces <code>Ack::Rejected(InvalidPayload)</code> for a CON. The whole batch rolls back, including its receipt and sensor registrations; the registry cache changes only after commit. Database failures remain retryable and produce no ACK.</p>
