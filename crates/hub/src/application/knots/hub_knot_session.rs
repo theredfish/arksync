@@ -289,16 +289,16 @@ impl HubKnotSession {
             }
         };
         if result.accepted {
-            if let Some(KnotMessage::Ack(ack)) = result.response.as_ref().map(|r| &r.payload) {
-                if let KnotAck::Hello { config, .. } = ack {
-                    let ArkSyncActor::Knot { hardware_uid } = &message.source else {
-                        unreachable!()
-                    };
-                    self.status.send_modify(|status| {
-                        status.hardware_uid = Some(hardware_uid.clone());
-                        status.knot_id = Some(config.knot_id);
-                    });
-                }
+            if let Some(KnotMessage::Ack(KnotAck::Hello { config, .. })) =
+                result.response.as_ref().map(|r| &r.payload)
+            {
+                let ArkSyncActor::Knot { hardware_uid } = &message.source else {
+                    unreachable!()
+                };
+                self.status.send_modify(|status| {
+                    status.hardware_uid = Some(hardware_uid.clone());
+                    status.knot_id = Some(config.knot_id);
+                });
             }
             self.presence.observe(received_at_ms);
             self.presence.expire(

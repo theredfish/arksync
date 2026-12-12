@@ -13,6 +13,16 @@ pub enum KnotConfigStatus {
     Rejected,
 }
 
+#[derive(Clone, Debug)]
+pub struct NewKnotRecord {
+    pub id: Uuid,
+    pub hub_id: Uuid,
+    pub name: String,
+    pub hardware_uid: String,
+    pub role: String,
+    pub status: String,
+}
+
 #[derive(Clone, Debug, FromRow)]
 pub struct KnotRecord {
     pub id: Uuid,
@@ -21,7 +31,9 @@ pub struct KnotRecord {
     pub hardware_uid: String,
     pub role: String,
     pub status: String,
+    /// Revision the Hub wants the Knot to run, even after confirmation.
     pub next_cfg_version: i64,
+    /// Latest revision confirmed by the Knot. None before its first success.
     pub cfg_version: Option<i64>,
     pub next_cfg_status: KnotConfigStatus,
     pub next_cfg_error: Option<String>,

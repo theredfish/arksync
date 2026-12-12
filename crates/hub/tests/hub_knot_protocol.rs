@@ -271,6 +271,8 @@ async fn config_rejected_records_the_reason_and_is_acknowledged(
         .find(|knot| knot.hardware_uid == hardware_uid)
         .expect("Knot must exist");
 
+    assert_eq!(knot.cfg_version, None);
+    assert_eq!(knot.next_cfg_version, 1);
     assert_eq!(knot.next_cfg_status, KnotConfigStatus::Rejected);
     assert_eq!(
         knot.next_cfg_error.as_deref(),
@@ -504,6 +506,9 @@ async fn startup_preserves_configuration_version_and_application_state(
         .into_iter()
         .find(|k| k.role == "local_hub")
         .unwrap();
+    assert_eq!(local.cfg_version, None);
+    assert_eq!(local.next_cfg_version, 1);
+    assert_eq!(local.next_cfg_status, KnotConfigStatus::Pending);
     let mut registry = SensorRegistry::load(&pool).await?;
     knot_store::increment_station_knot_config_version(&pool, local.id)
         .await

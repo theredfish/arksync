@@ -4,7 +4,7 @@
 
 use crate::config::CONFIG;
 use crate::infrastructure::store::{
-    hub as hub_store, knot as knot_store, HubRecord, KnotRecord, SystemUserRecord,
+    hub as hub_store, knot as knot_store, HubRecord, NewKnotRecord, SystemUserRecord,
 };
 use sqlx::PgTransaction;
 
@@ -20,17 +20,13 @@ pub async fn setup_local_station(txn: &mut PgTransaction<'_>) -> Result<(), sqlx
         name: CONFIG.local_hub_name.clone(),
         hardware_uid: CONFIG.local_hub_hardware_uid.clone(),
     };
-    let knot = KnotRecord {
+    let knot = NewKnotRecord {
         id: CONFIG.local_knot_id,
         hub_id: CONFIG.local_hub_id,
         name: CONFIG.local_knot_name.clone(),
         hardware_uid: CONFIG.local_knot_hardware_uid.clone(),
         role: "local_hub".to_string(),
         status: "awake".to_string(),
-        next_cfg_version: 1,
-        cfg_version: None,
-        next_cfg_status: knot_store::KnotConfigStatus::Pending,
-        next_cfg_error: None,
     };
 
     hub_store::upsert_system_user(&mut **txn, &user).await?;

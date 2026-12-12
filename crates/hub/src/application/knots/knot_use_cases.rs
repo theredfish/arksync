@@ -4,7 +4,7 @@
 
 use crate::application::{knot_protocol_config_for_hardware_uid, HubKnotError};
 use crate::config::CONFIG;
-use crate::infrastructure::store::{knot as knot_store, KnotRecord};
+use crate::infrastructure::store::{knot as knot_store, KnotRecord, NewKnotRecord};
 use arksync_protocol::knot::{KnotConfig as ProtocolKnotConfig, KnotHello as ProtocolKnotHello};
 use arksync_utils::uuid::new_v4;
 use sqlx::{PgExecutor, PgTransaction};
@@ -30,17 +30,13 @@ async fn ensure_station_knot_for_hardware_uid(
     } else {
         "remote_knot"
     };
-    let knot = KnotRecord {
+    let knot = NewKnotRecord {
         id: new_v4(),
         hub_id: CONFIG.local_hub_id,
         name: default_knot_name(hardware_uid),
         hardware_uid: hardware_uid.to_string(),
         role: role.to_string(),
         status: "awake".to_string(),
-        next_cfg_version: 1,
-        cfg_version: None,
-        next_cfg_status: knot_store::KnotConfigStatus::Pending,
-        next_cfg_error: None,
     };
 
     Ok(knot_store::find_or_insert_station_knot_by_hardware_uid(txn, &knot).await?)

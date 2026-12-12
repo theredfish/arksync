@@ -4,7 +4,7 @@
 
 use sqlx::{PgExecutor, PgTransaction};
 
-use crate::infrastructure::store::KnotRecord;
+use crate::infrastructure::store::{KnotRecord, NewKnotRecord};
 
 #[arksync_macros::error]
 pub enum KnotStoreError {
@@ -24,7 +24,7 @@ impl From<sqlx::Error> for KnotStoreError {
 
 pub async fn upsert_station_knot(
     executor: impl PgExecutor<'_>,
-    knot: &KnotRecord,
+    knot: &NewKnotRecord,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         r#"
@@ -34,11 +34,7 @@ pub async fn upsert_station_knot(
             name,
             hardware_uid,
             role,
-            status,
-            next_cfg_version,
-            cfg_version,
-            next_cfg_status,
-            next_cfg_error
+            status
         )
         values (
             $1,
@@ -46,11 +42,7 @@ pub async fn upsert_station_knot(
             $3,
             $4,
             $5::station_knot_role,
-            $6::station_knot_status,
-            $7,
-            $8,
-            $9,
-            $10
+            $6::station_knot_status
         )
         on conflict (id) do update
         set
@@ -68,10 +60,6 @@ pub async fn upsert_station_knot(
     .bind(&knot.hardware_uid)
     .bind(&knot.role)
     .bind(&knot.status)
-    .bind(knot.next_cfg_version)
-    .bind(knot.cfg_version)
-    .bind(knot.next_cfg_status)
-    .bind(&knot.next_cfg_error)
     .execute(executor)
     .await?;
 
@@ -80,7 +68,7 @@ pub async fn upsert_station_knot(
 
 pub async fn insert_station_knot(
     executor: impl PgExecutor<'_>,
-    knot: &KnotRecord,
+    knot: &NewKnotRecord,
 ) -> Result<KnotRecord, KnotStoreError> {
     let knot = sqlx::query_as(
         r#"
@@ -90,11 +78,7 @@ pub async fn insert_station_knot(
             name,
             hardware_uid,
             role,
-            status,
-            next_cfg_version,
-            cfg_version,
-            next_cfg_status,
-            next_cfg_error
+            status
         )
         values (
             $1,
@@ -102,11 +86,7 @@ pub async fn insert_station_knot(
             $3,
             $4,
             $5::station_knot_role,
-            $6::station_knot_status,
-            $7,
-            $8,
-            $9,
-            $10
+            $6::station_knot_status
         )
         returning
             id,
@@ -127,10 +107,6 @@ pub async fn insert_station_knot(
     .bind(&knot.hardware_uid)
     .bind(&knot.role)
     .bind(&knot.status)
-    .bind(knot.next_cfg_version)
-    .bind(knot.cfg_version)
-    .bind(knot.next_cfg_status)
-    .bind(&knot.next_cfg_error)
     .fetch_one(executor)
     .await?;
 
@@ -218,7 +194,7 @@ pub async fn increment_station_knot_config_version(
 
 pub async fn find_or_insert_station_knot_by_hardware_uid(
     txn: &mut PgTransaction<'_>,
-    knot: &KnotRecord,
+    knot: &NewKnotRecord,
 ) -> Result<KnotRecord, KnotStoreError> {
     match station_knot_by_hardware_uid(&mut **txn, &knot.hardware_uid).await {
         Ok(knot) => Ok(knot),
