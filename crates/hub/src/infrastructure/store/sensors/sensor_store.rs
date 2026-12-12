@@ -4,25 +4,20 @@
 
 use sqlx::PgExecutor;
 
-use crate::infrastructure::store::{NewSensorRecord, SensorRecord};
-use arksync_utils::uuid::Uuid;
-use std::fmt;
+use super::{sensor_kind_as_str, SensorRecord};
+use crate::domain::{PluggedSensor, Sensor, SensorId};
+use arksync_knot::domain::KnotId;
+use arksync_sensor::infrastructure::events::SensorConnectionMetadata;
+use derive_more::Display;
 
-#[derive(Debug)]
+#[derive(Debug, Display)]
 pub enum SensorStoreError {
+    #[display("sensor not found")]
     NotFound,
+    #[display("sensor already exists")]
     AlreadyExists,
+    #[display("sensor database error")]
     Database(sqlx::Error),
-}
-
-impl fmt::Display for SensorStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            SensorStoreError::NotFound => f.write_str("sensor not found"),
-            SensorStoreError::AlreadyExists => f.write_str("sensor already exists"),
-            SensorStoreError::Database(_) => f.write_str("sensor database error"),
-        }
-    }
 }
 
 impl std::error::Error for SensorStoreError {}
@@ -39,10 +34,8 @@ impl From<sqlx::Error> for SensorStoreError {
     }
 }
 
-pub async fn list_sensors(
-    executor: impl PgExecutor<'_>,
-) -> Result<Vec<SensorRecord>, SensorStoreError> {
-    let sensors = sqlx::query_as(
+pub async fn list_sensors(executor: impl PgExecutor<'_>) -> Result<Vec<Sensor>, SensorStoreError> {
+    let sensors = sqlx::query_as::<_, SensorRecord>(
         r#"
         select
             id,
@@ -63,14 +56,14 @@ pub async fn list_sensors(
     .fetch_all(executor)
     .await?;
 
-    Ok(sensors)
+    Ok(sensors.into_iter().map(Sensor::from).collect())
 }
 
 pub async fn sensor_by_id(
     executor: impl PgExecutor<'_>,
-    sensor_id: Uuid,
-) -> Result<SensorRecord, SensorStoreError> {
-    let sensor = sqlx::query_as(
+    sensor_id: SensorId,
+) -> Result<Sensor, SensorStoreError> {
+    let sensor = sqlx::query_as::<_, SensorRecord>(
         r#"
         select
             id,
@@ -88,18 +81,18 @@ pub async fn sensor_by_id(
             and deleted_at is null
         "#,
     )
-    .bind(sensor_id)
+    .bind(sensor_id.uuid_v4())
     .fetch_optional(executor)
     .await?;
 
-    sensor.ok_or(SensorStoreError::NotFound)
+    sensor.map(Sensor::from).ok_or(SensorStoreError::NotFound)
 }
 
 pub async fn sensor_by_device_uid(
     executor: impl PgExecutor<'_>,
     device_uid: &str,
-) -> Result<SensorRecord, SensorStoreError> {
-    let sensor = sqlx::query_as(
+) -> Result<Sensor, SensorStoreError> {
+    let sensor = sqlx::query_as::<_, SensorRecord>(
         r#"
         select
             id,
@@ -123,15 +116,15 @@ pub async fn sensor_by_device_uid(
     .fetch_optional(executor)
     .await?;
 
-    sensor.ok_or(SensorStoreError::NotFound)
+    sensor.map(Sensor::from).ok_or(SensorStoreError::NotFound)
 }
 
 pub async fn sensor_by_station_knot_id_and_device_uid(
     executor: impl PgExecutor<'_>,
-    station_knot_id: Uuid,
+    station_knot_id: KnotId,
     device_uid: &str,
-) -> Result<SensorRecord, SensorStoreError> {
-    let sensor = sqlx::query_as(
+) -> Result<Sensor, SensorStoreError> {
+    let sensor = sqlx::query_as::<_, SensorRecord>(
         r#"
         select
             id,
@@ -150,24 +143,23 @@ pub async fn sensor_by_station_knot_id_and_device_uid(
             and deleted_at is null
         "#,
     )
-    .bind(station_knot_id)
+    .bind(station_knot_id.uuid_v4())
     .bind(device_uid)
     .fetch_optional(executor)
     .await?;
 
-    sensor.ok_or(SensorStoreError::NotFound)
+    sensor.map(Sensor::from).ok_or(SensorStoreError::NotFound)
 }
 
 pub async fn insert_sensor(
     executor: impl PgExecutor<'_>,
-    sensor: &NewSensorRecord,
-) -> Result<SensorRecord, SensorStoreError> {
-    let inserted = sqlx::query_as(
+    sensor: &PluggedSensor,
+) -> Result<Sensor, SensorStoreError> {
+    let inserted = sqlx::query_as::<_, SensorRecord>(
         r#"
         insert into sensors (
             station_knot_id,
             device_uid,
-            display_name,
             kind,
             driver,
             protocol,
@@ -181,13 +173,12 @@ pub async fn insert_sensor(
         values (
             $1,
             $2,
-            $3,
-            $4::sensor_kind,
-            $5::sensor_driver,
-            $6::sensor_protocol,
+            $3::sensor_kind,
+            'atlas_scientific_ezo',
+            $4::sensor_protocol,
+            $5,
+            $6,
             $7,
-            $8,
-            $9,
             'active',
             'measurement_received',
             now()
@@ -205,17 +196,22 @@ pub async fn insert_sensor(
             measurement_interval_ms
         "#,
     )
-    .bind(sensor.station_knot_id)
-    .bind(&sensor.device_uid)
-    .bind(&sensor.display_name)
-    .bind(&sensor.sensor_kind)
-    .bind(&sensor.driver)
-    .bind(&sensor.protocol)
-    .bind(&sensor.connection)
+    .bind(sensor.station_knot_id.uuid_v4())
+    .bind(sensor.device_uid.as_ref())
+    .bind(sensor_kind_as_str(sensor.kind))
+    .bind(sensor_protocol_as_str(&sensor.connection))
+    .bind(sqlx::types::Json(&sensor.connection))
     .bind(sensor.firmware)
     .bind(sensor.measurement_interval_ms)
     .fetch_one(executor)
     .await?;
 
-    Ok(inserted)
+    Ok(inserted.into())
+}
+
+fn sensor_protocol_as_str(connection: &SensorConnectionMetadata) -> &'static str {
+    match connection {
+        SensorConnectionMetadata::Uart(_) => "uart",
+        SensorConnectionMetadata::I2c { .. } => "i2c",
+    }
 }

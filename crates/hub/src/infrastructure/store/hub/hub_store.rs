@@ -4,11 +4,11 @@
 
 use sqlx::PgExecutor;
 
-use crate::infrastructure::store::{HubRecord, SystemUserRecord};
+use crate::domain::{NewHub, User};
 
 pub async fn upsert_system_user(
     executor: impl PgExecutor<'_>,
-    user: &SystemUserRecord,
+    user: &User,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         r#"
@@ -29,9 +29,9 @@ pub async fn upsert_system_user(
             deleted_at = null
         "#,
     )
-    .bind(user.id)
-    .bind(&user.username)
-    .bind(&user.password)
+    .bind(user.id())
+    .bind(user.username())
+    .bind(user.password())
     .execute(executor)
     .await?;
 
@@ -40,7 +40,7 @@ pub async fn upsert_system_user(
 
 pub async fn upsert_station_hub(
     executor: impl PgExecutor<'_>,
-    hub: &HubRecord,
+    hub: &NewHub,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         r#"
@@ -64,7 +64,7 @@ pub async fn upsert_station_hub(
             deleted_at = null
         "#,
     )
-    .bind(hub.id)
+    .bind(hub.id.uuid_v4())
     .bind(hub.user_id)
     .bind(&hub.name)
     .bind(&hub.hardware_uid)

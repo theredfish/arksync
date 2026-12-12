@@ -4,9 +4,8 @@
 
 use arksync_config::ConfigHandler;
 use arksync_utils::uuid::Uuid;
-use std::sync::LazyLock;
 
-pub static CONFIG: LazyLock<Config> = LazyLock::new(|| ConfigHandler::new(mpl).load());
+pub static CONFIG: ConfigHandler<Config> = ConfigHandler::new(development);
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -21,7 +20,7 @@ pub struct Config {
     pub local_knot_hardware_uid: String,
 }
 
-fn mpl() -> Config {
+fn development() -> Config {
     Config {
         local_system_user_id: local_system_user_id(),
         local_system_username: "arksync-system".to_string(),

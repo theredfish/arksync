@@ -4,14 +4,14 @@
 
 use std::collections::HashMap;
 
-use crate::application::{insert_sensor, list_sensors, HubSensorError};
-use crate::domain::{PluggedSensor, SensorId};
-use arksync_utils::uuid::Uuid;
+use crate::application::{list_sensors, HubSensorError};
+use crate::domain::SensorId;
+use arksync_knot::domain::KnotId;
 use sqlx::PgExecutor;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct SensorIdentityKey {
-    station_knot_id: Uuid,
+    station_knot_id: KnotId,
     device_uid: String,
 }
 
@@ -28,7 +28,7 @@ impl SensorRegistry {
             .map(|sensor| {
                 (
                     SensorIdentityKey {
-                        station_knot_id: sensor.station_knot_id.uuid_v4(),
+                        station_knot_id: sensor.station_knot_id,
                         device_uid: sensor.device_uid,
                     },
                     sensor.id,
@@ -41,23 +41,27 @@ impl SensorRegistry {
         })
     }
 
-    pub async fn ensure_sensor_registered(
+    pub fn sensor_id(&self, station_knot_id: KnotId, device_uid: &str) -> Option<SensorId> {
+        self.sensors_by_device_uid
+            .get(&SensorIdentityKey {
+                station_knot_id,
+                device_uid: device_uid.to_string(),
+            })
+            .copied()
+    }
+
+    pub fn remember_sensor(
         &mut self,
-        executor: impl PgExecutor<'_>,
-        sensor: PluggedSensor,
-    ) -> Result<SensorId, HubSensorError> {
-        let key = SensorIdentityKey {
-            station_knot_id: sensor.station_knot_id.uuid_v4(),
-            device_uid: sensor.device_uid.as_ref().to_string(),
-        };
-
-        if let Some(sensor_id) = self.sensors_by_device_uid.get(&key) {
-            return Ok(*sensor_id);
-        }
-
-        let registered_sensor = insert_sensor(executor, sensor).await?;
-        self.sensors_by_device_uid.insert(key, registered_sensor.id);
-
-        Ok(registered_sensor.id)
+        station_knot_id: KnotId,
+        device_uid: String,
+        sensor_id: SensorId,
+    ) {
+        self.sensors_by_device_uid.insert(
+            SensorIdentityKey {
+                station_knot_id,
+                device_uid,
+            },
+            sensor_id,
+        );
     }
 }

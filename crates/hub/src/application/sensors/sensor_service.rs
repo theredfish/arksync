@@ -2,18 +2,19 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use crate::application::HubSensorError;
+use crate::application::{HubSensorError, SensorRegistry};
 use crate::domain::{
-    ObservedSerialSensor, PluggedSensor, RegisteredSensor, Sensor, SensorId, SensorMeasurement,
-    SensorOverview, SensorRegistrationStatus,
+    ObservedSerialSensor, PluggedSensor, RegisteredSensor, Sensor, SensorId, SensorOverview,
+    SensorRegistrationStatus,
 };
-use crate::infrastructure::store::{sensors as sensor_store, NewSensorRecord};
-use arksync_bus::Timestamp;
-use arksync_knot::domain::KnotEventSource;
-use arksync_sensor::infrastructure::events::{SensorConnectionMetadata, SensorMeasurementRecorded};
+use crate::infrastructure::store::{sensors as sensor_store, SensorStoreError};
+use arksync_knot::domain::{KnotEventSource, KnotId};
+use arksync_sensor::device_uid::DeviceUid;
+use arksync_sensor::infrastructure::events::MeasuredSensor;
 use arksync_sensor::sensor::DEFAULT_MEASUREMENT_INTERVAL;
 use arksync_sensor::serial_port::SerialPortMetadata;
-use sqlx::PgExecutor;
+use arksync_utils::time::Timestamp;
+use sqlx::{PgExecutor, PgTransaction};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HubError {
@@ -55,38 +56,65 @@ pub trait HubSensorCommandHandler {
 }
 
 pub async fn list_sensors(executor: impl PgExecutor<'_>) -> Result<Vec<Sensor>, HubSensorError> {
-    let records = sensor_store::list_sensors(executor).await?;
-
-    Ok(records.into_iter().map(Sensor::from).collect())
+    Ok(sensor_store::list_sensors(executor).await?)
 }
 
 pub async fn insert_sensor(
     executor: impl PgExecutor<'_>,
     sensor: PluggedSensor,
 ) -> Result<Sensor, HubSensorError> {
-    let record = NewSensorRecord {
-        station_knot_id: sensor.station_knot_id.uuid_v4(),
-        device_uid: sensor.device_uid.as_ref().to_string(),
-        display_name: None,
-        sensor_kind: sensor_store::sensor_kind_as_str(sensor.kind).to_string(),
-        driver: "atlas_scientific_ezo".to_string(),
-        protocol: sensor_protocol_as_str(&sensor.connection).to_string(),
-        connection: serde_json::to_value(&sensor.connection)
-            .expect("sensor connection metadata should serialize"),
+    Ok(sensor_store::insert_sensor(executor, &sensor).await?)
+}
+
+pub(crate) async fn find_or_insert_plugged_sensor(
+    txn: &mut PgTransaction<'_>,
+    registry: &SensorRegistry,
+    station_knot_id: KnotId,
+    device_uid: &DeviceUid,
+    sensor: &MeasuredSensor,
+) -> Result<SensorId, HubSensorError> {
+    if let Some(id) = find_sensor_id(&mut **txn, registry, station_knot_id, device_uid).await? {
+        return Ok(id);
+    }
+
+    let plugged_sensor = PluggedSensor {
+        station_knot_id,
+        device_uid: device_uid.clone(),
+        kind: sensor.kind,
+        connection: sensor.connection.clone(),
         firmware: sensor.firmware,
-        measurement_interval_ms: sensor.measurement_interval_ms,
+        measurement_interval_ms: default_measurement_interval_ms(),
     };
+    Ok(insert_sensor(&mut **txn, plugged_sensor).await?.id)
+}
 
-    let sensor = sensor_store::insert_sensor(executor, &record).await?;
+async fn find_sensor_id(
+    executor: impl PgExecutor<'_>,
+    registry: &SensorRegistry,
+    station_knot_id: KnotId,
+    device_uid: &DeviceUid,
+) -> Result<Option<SensorId>, HubSensorError> {
+    if let Some(id) = registry.sensor_id(station_knot_id, device_uid.as_ref()) {
+        return Ok(Some(id));
+    }
 
-    Ok(sensor.into())
+    match sensor_store::sensor_by_station_knot_id_and_device_uid(
+        executor,
+        station_knot_id,
+        device_uid.as_ref(),
+    )
+    .await
+    {
+        Ok(sensor) => Ok(Some(sensor.id)),
+        Err(SensorStoreError::NotFound) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 #[derive(Default)]
 pub struct HubService {
     registered_sensors: Vec<RegisteredSensor>,
     observed_serial_sensors: Vec<ObservedSerialSensor>,
-    sensor_measurements: Vec<SensorMeasurement>,
 }
 
 impl HubService {
@@ -182,10 +210,6 @@ impl HubService {
         overview
     }
 
-    pub fn list_sensor_measurements(&self) -> Vec<SensorMeasurement> {
-        self.sensor_measurements.clone()
-    }
-
     pub(crate) fn observe_serial_sensor(
         &mut self,
         source: KnotEventSource,
@@ -212,25 +236,6 @@ impl HubService {
             last_received_at: received_at,
         });
     }
-
-    pub(crate) fn record_sensor_measurement(
-        &mut self,
-        source: KnotEventSource,
-        sensor_id: SensorId,
-        event: SensorMeasurementRecorded,
-        measured_at: Timestamp,
-        received_at: Timestamp,
-    ) {
-        self.sensor_measurements.push(SensorMeasurement {
-            source,
-            sensor_id,
-            kind: event.sensor.kind,
-            value: event.measurement.value,
-            unit: event.measurement.unit,
-            measured_at,
-            received_at,
-        });
-    }
 }
 
 impl HubSensorCommandHandler for HubService {
@@ -247,11 +252,4 @@ impl HubSensorCommandHandler for HubService {
 
 pub fn default_measurement_interval_ms() -> i32 {
     DEFAULT_MEASUREMENT_INTERVAL.as_millis() as i32
-}
-
-fn sensor_protocol_as_str(connection: &SensorConnectionMetadata) -> &'static str {
-    match connection {
-        SensorConnectionMetadata::Uart(_) => "uart",
-        SensorConnectionMetadata::I2c { .. } => "i2c",
-    }
 }

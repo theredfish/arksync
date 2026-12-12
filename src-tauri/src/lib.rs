@@ -2,14 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_bus::Timestamp;
 use arksync_hub::SensorTimeSeries;
+use arksync_utils::time::Timestamp;
 use chrono::{Local, TimeZone};
 use serde::Serialize;
 use std::{
     collections::HashSet,
     sync::{LazyLock, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_log::{Builder as TauriLog, Target, TargetKind};
@@ -23,6 +22,8 @@ const TEMPERATURE_LIVE_WINDOW: Duration = Duration::from_secs(15);
 pub fn builder() -> tauri::Builder<tauri::Wry> {
     tauri::Builder::<tauri::Wry>::default()
         .setup(|app| {
+            arksync_db::CONFIG.load()?;
+            arksync_hub::config::CONFIG.load()?;
             tauri::async_runtime::block_on(async {
                 arksync_db::run().await?;
                 let mut txn = arksync_db::pool().begin().await?;
@@ -173,7 +174,7 @@ fn round_to_tenth(value: f32) -> f32 {
 }
 
 async fn load_latest_time_series(window: Duration, limit: i64) -> Option<SensorTimeSeries> {
-    let window_end = timestamp_now();
+    let window_end = Timestamp::now();
     let window_start =
         Timestamp::from_unix_millis(window_end.unix_millis - window.as_millis() as i64);
 
@@ -210,7 +211,7 @@ fn series_has_live_measurement(series: &SensorTimeSeries) -> bool {
 }
 
 fn timestamp_is_live(timestamp: Timestamp) -> bool {
-    let now = timestamp_now();
+    let now = Timestamp::now();
     let live_window_start =
         Timestamp::from_unix_millis(now.unix_millis - TEMPERATURE_LIVE_WINDOW.as_millis() as i64);
 
@@ -223,15 +224,6 @@ fn format_timestamp(timestamp: Timestamp) -> String {
         .single()
         .map(|datetime| datetime.format("%H:%M:%S").to_string())
         .unwrap_or_else(|| "--:--:--".to_string())
-}
-
-fn timestamp_now() -> Timestamp {
-    let unix_millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or_default();
-
-    Timestamp::from_unix_millis(unix_millis)
 }
 
 #[cfg(test)]

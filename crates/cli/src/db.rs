@@ -2,7 +2,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_db::MplMigrator;
 use clap::Subcommand;
 
 #[derive(Debug, Subcommand)]
@@ -19,8 +18,11 @@ impl DbCommand {
 }
 
 async fn reset_db() -> eyre::Result<()> {
-    arksync_db::reset_public_schema::<MplMigrator>(arksync_db::pool()).await?;
-    let mut txn = arksync_db::pool().begin().await?;
+    arksync_db::CONFIG.load()?;
+    arksync_hub::config::CONFIG.load()?;
+    let pool = arksync_db::pool();
+    arksync_db::reset_public_schema(pool).await?;
+    let mut txn = pool.begin().await?;
     arksync_hub::setup_local_station(&mut txn).await?;
     txn.commit().await?;
 

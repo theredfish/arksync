@@ -4,7 +4,6 @@
 
 use crate::domain::SensorId;
 use arksync_macros::UuidV4;
-use core::fmt;
 use derive_more::{Display, FromStr};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -24,25 +23,14 @@ pub enum DashboardComponentKind {
     LineChart,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Display, PartialEq, Eq)]
 pub enum DashboardValidationError {
+    #[display("dashboard name is empty")]
     EmptyDashboardName,
+    #[display("dashboard component title is empty")]
     EmptyComponentTitle,
+    #[display("dashboard component refresh interval must be greater than zero")]
     InvalidRefreshInterval,
-}
-
-impl fmt::Display for DashboardValidationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            DashboardValidationError::EmptyDashboardName => f.write_str("dashboard name is empty"),
-            DashboardValidationError::EmptyComponentTitle => {
-                f.write_str("dashboard component title is empty")
-            }
-            DashboardValidationError::InvalidRefreshInterval => {
-                f.write_str("dashboard component refresh interval must be greater than zero")
-            }
-        }
-    }
 }
 
 impl std::error::Error for DashboardValidationError {}

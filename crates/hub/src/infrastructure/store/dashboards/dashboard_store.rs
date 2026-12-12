@@ -5,24 +5,17 @@
 use crate::domain::{Dashboard, DashboardComponent};
 use crate::infrastructure::store::{DashboardComponentRecord, DashboardRecord};
 use arksync_utils::uuid::Uuid;
+use derive_more::Display;
 use sqlx::PgExecutor;
-use std::fmt;
 
-#[derive(Debug)]
+#[derive(Debug, Display)]
 pub enum DashboardStoreError {
+    #[display("dashboard not found")]
     NotFound,
+    #[display("dashboard already exists")]
     AlreadyExists,
+    #[display("dashboard database error: {_0}")]
     Database(sqlx::Error),
-}
-
-impl fmt::Display for DashboardStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            DashboardStoreError::NotFound => f.write_str("dashboard not found"),
-            DashboardStoreError::AlreadyExists => f.write_str("dashboard already exists"),
-            DashboardStoreError::Database(err) => write!(f, "dashboard database error: {err}"),
-        }
-    }
 }
 
 impl std::error::Error for DashboardStoreError {}

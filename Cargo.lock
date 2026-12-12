@@ -162,9 +162,9 @@ name = "arksync"
 version = "0.1.0"
 dependencies = [
  "arksync-actuator",
- "arksync-bus",
  "arksync-db",
  "arksync-hub",
+ "arksync-utils",
  "chrono",
  "eyre",
  "log",
@@ -182,24 +182,11 @@ dependencies = [
 name = "arksync-actuator"
 version = "0.1.0"
 dependencies = [
- "arksync-bus",
+ "arksync-event-router",
+ "arksync-utils",
  "gpiocdev",
  "log",
  "serde",
-]
-
-[[package]]
-name = "arksync-bus"
-version = "0.1.0"
-dependencies = [
- "arksync-macros",
- "arksync-sensor",
- "arksync-utils",
- "critical-section",
- "embassy-sync",
- "postcard",
- "serde",
- "tokio",
 ]
 
 [[package]]
@@ -216,6 +203,10 @@ dependencies = [
 [[package]]
 name = "arksync-config"
 version = "0.1.0"
+dependencies = [
+ "arksync-macros",
+ "derive_more 2.1.1",
+]
 
 [[package]]
 name = "arksync-db"
@@ -228,15 +219,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "arksync-event-router"
+version = "0.1.0"
+dependencies = [
+ "arksync-macros",
+ "arksync-sensor",
+ "arksync-utils",
+ "critical-section",
+ "embassy-sync",
+ "postcard",
+ "serde",
+ "tokio",
+]
+
+[[package]]
 name = "arksync-hub"
 version = "0.1.0"
 dependencies = [
- "arksync-actuator",
- "arksync-bus",
  "arksync-config",
  "arksync-db",
+ "arksync-event-router",
  "arksync-knot",
  "arksync-macros",
+ "arksync-protocol",
  "arksync-sensor",
  "arksync-testing",
  "arksync-utils",
@@ -247,6 +252,7 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -254,13 +260,15 @@ name = "arksync-knot"
 version = "0.1.0"
 dependencies = [
  "arksync-actuator",
- "arksync-bus",
+ "arksync-event-router",
  "arksync-macros",
+ "arksync-protocol",
  "arksync-sensor",
  "arksync-utils",
  "log",
  "serde",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -268,6 +276,7 @@ name = "arksync-macros"
 version = "0.1.0"
 dependencies = [
  "arksync-utils",
+ "derive_more 2.1.1",
  "proc-macro2",
  "quote",
  "serde",
@@ -276,10 +285,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "arksync-protocol"
+version = "0.1.0"
+dependencies = [
+ "arksync-event-router",
+ "arksync-utils",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "arksync-sensor"
 version = "0.1.0"
 dependencies = [
- "arksync-bus",
+ "arksync-event-router",
+ "arksync-utils",
  "chrono",
  "critical-section",
  "eyre",
@@ -328,6 +348,7 @@ dependencies = [
 name = "arksync-utils"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "uuid",
 ]
 

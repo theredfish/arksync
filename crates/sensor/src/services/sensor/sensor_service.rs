@@ -7,10 +7,9 @@ use crate::infrastructure::events::{
     SensorEvent, SensorMeasurementRecorded, SensorProvisioned, SensorProvisioningConflict,
     SerialSensorPlugged,
 };
-use crate::sensor::Sensor;
-use crate::sensor::SensorConnection;
+use crate::sensor::{timestamp_now, Sensor, SensorConnection};
 use crate::services::sensor::{detect_unplugged_sensors, healthcheck};
-use arksync_bus::{EventEnvelope, EventProducer, Timestamp};
+use arksync_event_router::{EventEnvelope, EventPublisher};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
@@ -51,7 +50,7 @@ pub struct SensorService<'bus> {
     cmd_channel: CommandChannel,
     measurement_tx: mpsc::Sender<SensorMeasurementRecorded>,
     measurement_rx: mpsc::Receiver<SensorMeasurementRecorded>,
-    event_producer: Option<EventProducer<'bus, SensorEvent>>,
+    event_publisher: Option<EventPublisher<'bus, SensorEvent>>,
     event_counter: u128,
 }
 
@@ -72,13 +71,16 @@ impl<'bus> SensorService<'bus> {
             cmd_channel: CommandChannel { tx, rx },
             measurement_tx,
             measurement_rx,
-            event_producer: None,
+            event_publisher: None,
             event_counter: 0,
         }
     }
 
-    pub fn with_event_producer(mut self, event_producer: EventProducer<'bus, SensorEvent>) -> Self {
-        self.event_producer = Some(event_producer);
+    pub fn with_event_publisher(
+        mut self,
+        event_publisher: EventPublisher<'bus, SensorEvent>,
+    ) -> Self {
+        self.event_publisher = Some(event_publisher);
         self
     }
 
@@ -190,7 +192,7 @@ impl<'bus> SensorService<'bus> {
     }
 
     fn emit_sensor_added_event(&mut self, sensor: &dyn Sensor) {
-        let Some(event_producer) = &mut self.event_producer else {
+        let Some(event_publisher) = &mut self.event_publisher else {
             return;
         };
 
@@ -204,10 +206,10 @@ impl<'bus> SensorService<'bus> {
             metadata.serial_number
         );
 
-        let _ = event_producer.publish(EventEnvelope::new_with_id(
+        let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(&metadata.serial_number),
             (),
-            Timestamp::from_unix_millis(0),
+            timestamp_now(),
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata }),
         ));
     }
@@ -217,7 +219,7 @@ impl<'bus> SensorService<'bus> {
         sensor: &dyn Sensor,
         device_uid: crate::device_uid::DeviceUid,
     ) {
-        let Some(event_producer) = &mut self.event_producer else {
+        let Some(event_publisher) = &mut self.event_publisher else {
             return;
         };
 
@@ -226,7 +228,7 @@ impl<'bus> SensorService<'bus> {
 
         log::debug!("Sensor service produced SensorProvisioned device_uid={device_uid}");
 
-        let _ = event_producer.publish(EventEnvelope::new_with_id(
+        let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(device_uid.as_ref()),
             (),
             timestamp_now(),
@@ -239,7 +241,7 @@ impl<'bus> SensorService<'bus> {
 
     fn emit_sensor_provisioning_conflict_event(&mut self, sensor: &dyn Sensor, reason: String) {
         self.event_counter = self.event_counter.wrapping_add(1);
-        let Some(event_producer) = &mut self.event_producer else {
+        let Some(event_publisher) = &mut self.event_publisher else {
             return;
         };
 
@@ -248,7 +250,7 @@ impl<'bus> SensorService<'bus> {
 
         log::debug!("Sensor service produced SensorProvisioningConflict reason={reason}");
 
-        let _ = event_producer.publish(EventEnvelope::new_with_id(
+        let _ = event_publisher.publish(EventEnvelope::new_with_id(
             event_id_from_counter(self.event_counter),
             (),
             timestamp_now(),
@@ -261,7 +263,7 @@ impl<'bus> SensorService<'bus> {
 
     fn emit_measurement_recorded_event(&mut self, measurement: SensorMeasurementRecorded) {
         self.event_counter = self.event_counter.wrapping_add(1);
-        let Some(event_producer) = &mut self.event_producer else {
+        let Some(event_publisher) = &mut self.event_publisher else {
             return;
         };
 
@@ -271,36 +273,27 @@ impl<'bus> SensorService<'bus> {
             measurement.measurement.value
         );
 
-        let _ = event_producer.publish(EventEnvelope::new_with_id(
+        let _ = event_publisher.publish(EventEnvelope::new_with_id(
             event_id_from_counter(self.event_counter),
             (),
-            timestamp_now(),
+            measurement.measurement.measured_at,
             SensorEvent::SensorMeasurementRecorded(measurement),
         ));
     }
 }
 
-fn event_id_from_counter(counter: u128) -> arksync_bus::EventId {
-    arksync_bus::EventId::from_bytes(counter.to_be_bytes())
+fn event_id_from_counter(counter: u128) -> arksync_event_router::EventId {
+    arksync_event_router::EventId::from_bytes(counter.to_be_bytes())
 }
 
-fn timestamp_now() -> Timestamp {
-    let unix_millis = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or_default();
-
-    Timestamp::from_unix_millis(unix_millis)
-}
-
-fn sensor_event_id(serial_number: &str) -> arksync_bus::EventId {
+fn sensor_event_id(serial_number: &str) -> arksync_event_router::EventId {
     let mut bytes = [0; 16];
 
     for (index, byte) in serial_number.as_bytes().iter().take(16).enumerate() {
         bytes[index] = *byte;
     }
 
-    arksync_bus::EventId::from_bytes(bytes)
+    arksync_event_router::EventId::from_bytes(bytes)
 }
 
 #[cfg(test)]
@@ -363,13 +356,13 @@ mod tests {
     #[tokio::test]
     async fn emits_sensor_plugged_event_when_sensor_is_added() {
         let (event_tx, mut event_rx) = mpsc::channel(2);
-        let mut bus = arksync_bus::EventBus::new();
-        bus.subscribe(move |event: EventEnvelope<SensorEvent>| {
+        let mut router = arksync_event_router::EventRouter::new();
+        router.subscribe(move |event: &EventEnvelope<SensorEvent>| {
             event_tx
-                .try_send(event)
-                .map_err(|_| arksync_bus::EventBusError::HandlerRejected)
+                .try_send(event.clone())
+                .map_err(|_| arksync_event_router::EventHandlerError::Rejected)
         });
-        let mut service = SensorService::new().with_event_producer(bus.producer());
+        let mut service = SensorService::new().with_event_publisher(router.publisher());
         let sensor = Arc::new(MockSensor::new("rtd-serial-1")) as Arc<dyn Sensor>;
 
         service.handle_cmd(SensorServiceCmd::AddSensors {
@@ -385,6 +378,7 @@ mod tests {
             SensorEvent::SensorProvisioned(SensorProvisioned { device_uid, .. })
                 if device_uid.as_ref() == "A1B2C3D4E5F6G7H8"
         ));
+        assert_ne!(plugged_event.occurred_at.unix_millis, 0);
         assert!(matches!(
             plugged_event.payload,
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata })

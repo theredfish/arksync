@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_db::{setup_pool, Config, MplMigrator, CONFIG};
+use arksync_db::{migrate, up_migrations, Config, CONFIG};
 use eyre::{Context, Result};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgExecutor;
@@ -122,7 +122,7 @@ struct TemplateDatabase {
 }
 
 impl TemplateDatabase {
-    fn from_mpl_migrator() -> Self {
+    fn from_migrations() -> Self {
         let fingerprint = migration_fingerprint();
 
         Self {
@@ -183,7 +183,7 @@ impl PostgresTestHarness {
     }
 
     async fn ensure_template(&self) -> Result<TemplateDatabase> {
-        let template = TemplateDatabase::from_mpl_migrator();
+        let template = TemplateDatabase::from_migrations();
 
         if template.database.exists(&self.admin_pool).await? {
             return Ok(template);
@@ -230,13 +230,7 @@ impl PostgresTestHarness {
             .connect_lazy(&database_url(&CONFIG, &build_database.0))
             .wrap_err("failed to create ArkSync test template build pool")?;
 
-        let build_result = async {
-            setup_pool(&build_pool).await?;
-            MplMigrator::run_on(&build_pool).await?;
-
-            Ok::<_, eyre::Report>(())
-        }
-        .await;
+        let build_result = migrate(&build_pool).await;
 
         build_pool.close().await;
 
@@ -270,9 +264,7 @@ fn database_url(config: &Config, database_name: &str) -> String {
 fn migration_fingerprint() -> String {
     let mut hasher = DefaultHasher::new();
 
-    for migration in
-        MplMigrator::migrations().filter(|migration| !migration.migration_type.is_down_migration())
-    {
+    for migration in up_migrations() {
         migration.version.hash(&mut hasher);
         migration.description.hash(&mut hasher);
         migration.checksum.hash(&mut hasher);

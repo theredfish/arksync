@@ -2,16 +2,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use crate::application::{HubError, HubService, SensorRegistry};
-use arksync_bus::Timestamp;
-use arksync_knot::application::KnotMessage;
+use crate::application::{HubError, HubService};
 use arksync_sensor::infrastructure::events::SensorEvent;
-use eyre::{eyre, Result};
-use sqlx::PgPool;
+use arksync_utils::time::Timestamp;
 
-use super::sensor_measurement_recorded::handle_sensor_measurement_recorded;
 use super::sensor_plugged::handle_sensor_plugged;
-use super::sensor_provisioned::handle_sensor_provisioned;
 use super::sensor_provisioning_conflict::handle_sensor_provisioning_conflict;
 use super::HubSensorEventEnvelope;
 
@@ -52,42 +47,4 @@ impl HubService {
             }
         }
     }
-}
-
-pub async fn handle_sensor_event(
-    pool: &PgPool,
-    event: HubSensorEventEnvelope,
-    received_at: Timestamp,
-    sensor_registry: &mut SensorRegistry,
-    hub: &mut HubService,
-    knot_event_tx: &tokio::sync::mpsc::Sender<KnotMessage>,
-) -> Result<()> {
-    log::debug!("Hub received local Knot sensor event: {event:?}");
-
-    match &event.payload {
-        SensorEvent::SensorProvisioned(provisioned) => {
-            handle_sensor_provisioned(pool, &event, provisioned, sensor_registry).await?;
-        }
-        SensorEvent::SensorMeasurementRecorded(sensor_measurement) => {
-            handle_sensor_measurement_recorded(
-                pool,
-                &event,
-                sensor_measurement,
-                received_at,
-                sensor_registry,
-                hub,
-                knot_event_tx,
-            )
-            .await?;
-        }
-        SensorEvent::SerialSensorPlugged(_) | SensorEvent::SensorProvisioningConflict(_) => {}
-    }
-
-    if let Err(err) = hub.handle_sensor_event(event, received_at) {
-        return Err(eyre!("Hub rejected local Knot sensor event: {err:?}"));
-    }
-
-    log::debug!("Hub projected local Knot sensor event");
-
-    Ok(())
 }

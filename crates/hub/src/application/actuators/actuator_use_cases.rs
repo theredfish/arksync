@@ -4,99 +4,75 @@
 
 use crate::application::HubActuatorError;
 use crate::domain::{
-    Actuator, ActuatorBackend, ActuatorConnection, ActuatorKind, ActuatorProtocol,
-    GpioActuatorConnection, RelayActuator, SensorId,
+    Actuator, ActuatorBackend, ActuatorConnection, ActuatorId, ActuatorKind, ActuatorProtocol,
+    ActuatorRule, GpioActuatorConnection, RelayActuator, SensorId,
 };
 use crate::infrastructure::store::{
-    actuators as actuator_store, knot as knot_store, sensors as sensor_store, ActuatorRecord,
-    ActuatorRuleRecord, ActuatorStoreError, NewActuatorRecord, NewActuatorRuleRecord,
+    actuators as actuator_store, knot as knot_store, sensors as sensor_store, ActuatorStoreError,
 };
-use arksync_actuator::application::protocol::{
-    ActuatorBackend as ProtocolActuatorBackend, ActuatorConfig,
-    ActuatorConnection as ProtocolActuatorConnection, ActuatorDescriptor,
-    ActuatorKind as ProtocolActuatorKind, ActuatorProtocol as ProtocolActuatorProtocol,
-    ActuatorRuleAssertion, ActuatorRuleConfig, ActuatorRuleEffect,
-    GpioActuatorConnection as ProtocolGpioActuatorConnection, RuntimeStatus,
-};
-use arksync_knot::application::{KnotConfig, KnotSensorBinding};
 use arksync_knot::domain::KnotId;
-use arksync_utils::uuid::Uuid;
+use arksync_protocol::knot::{
+    KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
+    KnotActuatorKind, KnotActuatorProtocol, KnotActuatorRule, KnotActuatorRuleAssertion,
+    KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection, KnotSensorBinding,
+};
+use arksync_utils::uuid::new_v4;
 use sqlx::{PgExecutor, PgTransaction};
 
 const LOCAL_DEMO_RELAY_DEVICE_UID: &str = "rpi-gpio17-mist-relay";
 const LOCAL_DEMO_RELAY_DISPLAY_NAME: &str = "Mist relay";
-const LEGACY_LOCAL_DEMO_RULE_NAME: &str = "temperature_ge_36_mist_relay";
 const LOCAL_DEMO_RULE_NAME: &str = "temperature_ge_40_mist_relay";
 
 pub async fn list_actuators(
     executor: impl PgExecutor<'_>,
 ) -> Result<Vec<Actuator>, HubActuatorError> {
-    let records = actuator_store::list_actuators(executor).await?;
-
-    Ok(records.into_iter().map(Actuator::from).collect())
+    Ok(actuator_store::list_actuators(executor).await?)
 }
 
 pub async fn insert_relay_actuator(
     executor: impl PgExecutor<'_>,
     actuator: RelayActuator,
 ) -> Result<Actuator, HubActuatorError> {
-    let record = NewActuatorRecord {
-        station_knot_id: actuator.station_knot_id.uuid_v4(),
-        device_uid: actuator.device_uid,
-        display_name: actuator.display_name,
-        kind: ActuatorKind::Relay.to_string(),
-        backend: actuator.backend.to_string(),
-        protocol: ActuatorProtocol::Gpio.to_string(),
-        config_version: actuator.config_version,
-        enabled: actuator.enabled,
-        gpio_pin: Some(i32::from(actuator.connection.pin)),
-        pin_scheme: actuator.connection.pin_scheme,
-        active_low: actuator.connection.active_low,
-        channels: actuator.channels,
-        model: actuator.model,
-    };
-    let actuator = actuator_store::insert_actuator(executor, &record).await?;
-
-    Ok(actuator.into())
+    Ok(actuator_store::insert_relay_actuator(executor, &actuator).await?)
 }
 
-pub async fn actuator_config_ack_for_knot_hardware_uid(
+pub async fn knot_protocol_config_for_hardware_uid(
     txn: &mut PgTransaction<'_>,
     hardware_uid: &str,
 ) -> Result<KnotConfig, HubActuatorError> {
     let knot = knot_store::station_knot_by_hardware_uid(&mut **txn, hardware_uid).await?;
-    let actuator_records =
-        actuator_store::list_actuators_by_station_knot_id(&mut **txn, knot.id).await?;
-    let actuator_rules = actuator_store::list_actuator_rules_by_actuator_ids(
-        &mut **txn,
-        &actuator_ids(&actuator_records),
-    )
-    .await?;
+    let actuators = actuator_store::list_actuators_by_station_knot_id(&mut **txn, knot.id).await?;
+    let actuator_rules =
+        actuator_store::list_actuator_rules_by_actuator_ids(&mut **txn, &actuator_ids(&actuators))
+            .await?;
     let sensor_bindings = sensor_store::list_sensors(&mut **txn)
         .await?
         .into_iter()
         .filter(|sensor| sensor.station_knot_id == knot.id)
         .map(|sensor| KnotSensorBinding {
-            sensor_id: sensor.id.to_string(),
+            sensor_id: *sensor.id.as_bytes(),
             device_uid: sensor.device_uid,
         })
         .collect();
-    let actuator_configs = actuator_records
+    let actuator_configs = actuators
         .into_iter()
-        .map(|record| {
+        .map(|actuator| {
             let rules = actuator_rules
                 .iter()
-                .filter(|rule| rule.actuator_id == record.id)
-                .map(actuator_rule_config_from_record)
+                .filter(|rule| rule.actuator_id == actuator.id)
+                .map(actuator_rule_to_protocol)
                 .collect();
 
-            actuator_config_from_actuator(&Actuator::from(record), rules)
+            actuator_config_from_actuator(&actuator, rules)
         })
         .collect();
 
     Ok(KnotConfig {
-        hardware_uid: knot.hardware_uid,
-        knot_id: KnotId::from(knot.id),
+        version: knot
+            .next_cfg_version
+            .or(knot.cfg_version)
+            .ok_or(HubActuatorError::MissingConfigVersion)? as u64,
+        knot_id: *knot.id.as_bytes(),
         sensor_bindings,
         actuator_configs,
     })
@@ -107,42 +83,23 @@ pub async fn ensure_local_demo_temperature_relay_rule(
     station_knot_id: KnotId,
     sensor_id: SensorId,
 ) -> Result<Actuator, HubActuatorError> {
-    let station_knot_id = station_knot_id.uuid_v4();
-    let sensor_id = sensor_id.uuid_v4();
     let actuator = ensure_local_demo_relay_actuator(txn, station_knot_id).await?;
 
-    ensure_local_demo_relay_rule(txn, actuator.id.uuid_v4(), sensor_id).await?;
+    ensure_local_demo_relay_rule(txn, actuator.id, sensor_id).await?;
 
     Ok(actuator)
 }
 
-pub async fn record_actuator_runtime_status(
-    txn: &mut PgTransaction<'_>,
-    status: &RuntimeStatus,
-) -> Result<(), HubActuatorError> {
-    for actuator in &status.actuators {
-        actuator_store::update_actuator_runtime_status(
-            &mut **txn,
-            &actuator.config_id,
-            actuator.version as i64,
-            actuator.enabled,
-        )
-        .await?;
-    }
-
-    Ok(())
-}
-
-pub fn actuator_config_from_actuator(
+fn actuator_config_from_actuator(
     actuator: &Actuator,
-    rules: Vec<ActuatorRuleConfig>,
-) -> ActuatorConfig {
-    ActuatorConfig {
+    rules: Vec<KnotActuatorRule>,
+) -> KnotActuatorConfig {
+    KnotActuatorConfig {
         config_id: actuator.id.to_string(),
         version: actuator.config_version as u64,
         enabled: actuator.enabled,
         device_uid: actuator.device_uid.clone(),
-        actuator: ActuatorDescriptor {
+        actuator: KnotActuatorDescriptor {
             id: actuator.id.to_string(),
             kind: actuator_kind_to_protocol(actuator.kind),
             backend: actuator_backend_to_protocol(actuator.backend),
@@ -155,20 +112,20 @@ pub fn actuator_config_from_actuator(
     }
 }
 
-fn actuator_ids(actuators: &[ActuatorRecord]) -> Vec<Uuid> {
+fn actuator_ids(actuators: &[Actuator]) -> Vec<ActuatorId> {
     actuators.iter().map(|actuator| actuator.id).collect()
 }
 
-fn actuator_rule_config_from_record(rule: &ActuatorRuleRecord) -> ActuatorRuleConfig {
-    ActuatorRuleConfig {
+fn actuator_rule_to_protocol(rule: &ActuatorRule) -> KnotActuatorRule {
+    KnotActuatorRule {
         rule_id: rule.id.to_string(),
         version: rule.config_version as u64,
         enabled: rule.enabled,
         sensor_id: rule.sensor_id.to_string(),
-        assertion: ActuatorRuleAssertion::GreaterThanOrEqual {
+        assertion: KnotActuatorRuleAssertion::GreaterThanOrEqual {
             threshold: rule.threshold,
         },
-        effect: ActuatorRuleEffect::SetActiveWhenMatched {
+        effect: KnotActuatorRuleEffect::SetActiveWhenMatched {
             active_when_matched: rule.active_when_matched,
             active_when_unmatched: rule.active_when_unmatched,
         },
@@ -177,7 +134,7 @@ fn actuator_rule_config_from_record(rule: &ActuatorRuleRecord) -> ActuatorRuleCo
 
 async fn ensure_local_demo_relay_actuator(
     txn: &mut PgTransaction<'_>,
-    station_knot_id: Uuid,
+    station_knot_id: KnotId,
 ) -> Result<Actuator, HubActuatorError> {
     match actuator_store::actuator_by_station_knot_id_and_device_uid(
         &mut **txn,
@@ -186,13 +143,13 @@ async fn ensure_local_demo_relay_actuator(
     )
     .await
     {
-        Ok(actuator) => return Ok(actuator.into()),
+        Ok(actuator) => return Ok(actuator),
         Err(ActuatorStoreError::NotFound) => {}
         Err(err) => return Err(err.into()),
     }
 
     let actuator = RelayActuator {
-        station_knot_id: KnotId::from(station_knot_id),
+        station_knot_id,
         device_uid: LOCAL_DEMO_RELAY_DEVICE_UID.to_string(),
         display_name: Some(LOCAL_DEMO_RELAY_DISPLAY_NAME.to_string()),
         backend: ActuatorBackend::LinuxGpiod,
@@ -212,17 +169,9 @@ async fn ensure_local_demo_relay_actuator(
 
 async fn ensure_local_demo_relay_rule(
     txn: &mut PgTransaction<'_>,
-    actuator_id: Uuid,
-    sensor_id: Uuid,
-) -> Result<ActuatorRuleRecord, HubActuatorError> {
-    actuator_store::delete_actuator_rule_by_actuator_sensor_name(
-        &mut **txn,
-        actuator_id,
-        sensor_id,
-        LEGACY_LOCAL_DEMO_RULE_NAME,
-    )
-    .await?;
-
+    actuator_id: ActuatorId,
+    sensor_id: SensorId,
+) -> Result<ActuatorRule, HubActuatorError> {
     match actuator_store::actuator_rule_by_actuator_sensor_name(
         &mut **txn,
         actuator_id,
@@ -236,7 +185,8 @@ async fn ensure_local_demo_relay_rule(
         Err(err) => return Err(err.into()),
     }
 
-    let rule = NewActuatorRuleRecord {
+    let rule = ActuatorRule {
+        id: new_v4(),
         actuator_id,
         sensor_id,
         name: LOCAL_DEMO_RULE_NAME.to_string(),
@@ -250,29 +200,29 @@ async fn ensure_local_demo_relay_rule(
     Ok(actuator_store::insert_actuator_rule(&mut **txn, &rule).await?)
 }
 
-fn actuator_kind_to_protocol(kind: ActuatorKind) -> ProtocolActuatorKind {
+fn actuator_kind_to_protocol(kind: ActuatorKind) -> KnotActuatorKind {
     match kind {
-        ActuatorKind::Relay => ProtocolActuatorKind::Relay,
+        ActuatorKind::Relay => KnotActuatorKind::Relay,
     }
 }
 
-fn actuator_backend_to_protocol(backend: ActuatorBackend) -> ProtocolActuatorBackend {
+fn actuator_backend_to_protocol(backend: ActuatorBackend) -> KnotActuatorBackend {
     match backend {
-        ActuatorBackend::LinuxGpiod => ProtocolActuatorBackend::LinuxGpiod,
-        ActuatorBackend::EspGpio => ProtocolActuatorBackend::EspGpio,
+        ActuatorBackend::LinuxGpiod => KnotActuatorBackend::LinuxGpiod,
+        ActuatorBackend::EspGpio => KnotActuatorBackend::EspGpio,
     }
 }
 
-fn actuator_protocol_to_protocol(protocol: ActuatorProtocol) -> ProtocolActuatorProtocol {
+fn actuator_protocol_to_protocol(protocol: ActuatorProtocol) -> KnotActuatorProtocol {
     match protocol {
-        ActuatorProtocol::Gpio => ProtocolActuatorProtocol::Gpio,
+        ActuatorProtocol::Gpio => KnotActuatorProtocol::Gpio,
     }
 }
 
-fn actuator_connection_to_protocol(connection: &ActuatorConnection) -> ProtocolActuatorConnection {
+fn actuator_connection_to_protocol(connection: &ActuatorConnection) -> KnotActuatorConnection {
     match connection {
         ActuatorConnection::Gpio(connection) => {
-            ProtocolActuatorConnection::Gpio(ProtocolGpioActuatorConnection {
+            KnotActuatorConnection::Gpio(KnotGpioActuatorConnection {
                 pin: connection.pin,
                 pin_scheme: connection.pin_scheme.clone(),
                 active_low: connection.active_low,

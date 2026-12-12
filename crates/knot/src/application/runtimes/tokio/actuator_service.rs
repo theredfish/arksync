@@ -4,97 +4,64 @@
 
 use arksync_actuator::application::protocol::ActuatorMessage;
 use arksync_actuator::relay::{RelayDriver, RelayState, MIST_RELAY};
-use arksync_bus::{EventBus, EventBusError, EventEnvelope, EventHandler, EventId, Timestamp};
-use std::time::{SystemTime, UNIX_EPOCH};
+use arksync_event_router::{EventEnvelope, EventHandlerError, EventRouter};
+use arksync_protocol::knot::KnotConfig;
+use arksync_utils::time::Timestamp;
 use tokio::sync::mpsc;
 
-use crate::application::{KnotCapabilities, KnotMessage, KnotMessageEnvelope, KnotRuntime};
+use crate::application::{knot_actuator_message, KnotRuntime, KnotSessionHandle};
 
 pub enum TokioKnotActuatorInput {
-    Message(KnotMessage),
+    ApplyConfig(KnotConfig),
     SensorValue { device_uid: String, value: f64 },
 }
 
 pub struct TokioKnotActuatorService {
     event_rx: mpsc::Receiver<TokioKnotActuatorInput>,
-    event_tx: mpsc::Sender<KnotMessageEnvelope>,
-    hardware_uid: String,
+    session: KnotSessionHandle,
 }
 
 impl TokioKnotActuatorService {
-    pub fn with_channels(
+    pub fn new(
         event_rx: mpsc::Receiver<TokioKnotActuatorInput>,
-        event_tx: mpsc::Sender<KnotMessageEnvelope>,
-        hardware_uid: String,
+        session: KnotSessionHandle,
     ) -> Self {
-        Self {
-            event_rx,
-            event_tx,
-            hardware_uid,
-        }
+        Self { event_rx, session }
     }
 
     pub async fn run(mut self) {
         let relay_driver = local_relay_driver();
-        let (actuator_event_tx, mut actuator_event_rx) = mpsc::channel(100);
-        let mut actuator_bus = EventBus::new();
-        actuator_bus.subscribe(TokioActuatorEventHandler(actuator_event_tx));
-        let mut knot_runtime = KnotRuntime::new()
-            .with_hardware_uid(self.hardware_uid.clone())
-            .with_actuator_event_producer(actuator_bus.producer());
-        let mut event_counter = 0_u128;
-        let mut envelope_bus = EventBus::new();
-        envelope_bus.subscribe(TokioEnvelopeHandler(self.event_tx));
-        publish_runtime_event(
-            &mut envelope_bus,
-            &mut event_counter,
-            KnotMessage::Hello(crate::application::KnotHello {
-                hardware_uid: self.hardware_uid.clone(),
-                capabilities: local_knot_capabilities(),
-            }),
-        );
-
-        loop {
-            tokio::select! {
-                Some(input) = self.event_rx.recv() => {
-                    match input {
-                        TokioKnotActuatorInput::Message(event) => {
-                            if let KnotMessage::Ack(ack) = &event {
-                                log::info!(
-                                    "Local Knot received actuator config ACK knot_id={} configs={}",
-                                    ack.config.knot_id,
-                                    ack.config.actuator_configs.len()
-                                );
-                            }
-
-                            if let Err(err) = knot_runtime.handle_knot_message(event, timestamp_now()) {
-                                log::debug!("Local Knot rejected actuator runtime event: {err:?}");
-                            }
-                        }
-                        TokioKnotActuatorInput::SensorValue { device_uid, value } => {
-                            log::debug!(
-                                "Local Knot actuator runtime observed sensor value device_uid={} value={}",
-                                device_uid,
-                                value
-                            );
-                            knot_runtime.observe_actuator_sensor_device_value(
-                                &device_uid,
-                                value,
-                                timestamp_now(),
-                            );
-                        }
+        let mut router = EventRouter::new();
+        router.subscribe(move |event: &EventEnvelope<ActuatorMessage>| {
+            apply_local_actuator_state(relay_driver.as_ref(), &event.payload);
+            Ok(())
+        });
+        router.subscribe(move |event: &EventEnvelope<ActuatorMessage>| {
+            let Some(message) = knot_actuator_message(event.payload.clone()) else {
+                return Ok(());
+            };
+            self.session
+                .try_publish_at(message.into(), event.occurred_at)
+                .map_err(|error| {
+                    log::warn!("Knot could not queue actuator report: {error}");
+                    EventHandlerError::Rejected
+                })
+        });
+        let mut runtime = KnotRuntime::new().with_actuator_event_publisher(router.publisher());
+        while let Some(input) = self.event_rx.recv().await {
+            match input {
+                TokioKnotActuatorInput::ApplyConfig(config) => {
+                    if let Err(error) = runtime.apply_actuator_config(config, Timestamp::now()) {
+                        log::warn!("Knot rejected actuator configuration: {error:?}");
                     }
                 }
-                Some(actuator_envelope) = actuator_event_rx.recv() => {
-                    log::debug!("Local Knot produced actuator event: {actuator_envelope:?}");
-                    apply_local_actuator_state(relay_driver.as_ref(), &actuator_envelope.payload);
-                    publish_runtime_event(
-                        &mut envelope_bus,
-                        &mut event_counter,
-                        KnotMessage::Actuator(actuator_envelope.payload),
+                TokioKnotActuatorInput::SensorValue { device_uid, value } => {
+                    runtime.observe_actuator_sensor_device_value(
+                        &device_uid,
+                        value,
+                        Timestamp::now(),
                     );
                 }
-                else => break,
             }
         }
     }
@@ -115,15 +82,6 @@ fn local_relay_driver() -> Option<RelayDriver> {
             log::error!("Local Knot failed to open relay driver: {err:?}");
             None
         }
-    }
-}
-
-fn local_knot_capabilities() -> KnotCapabilities {
-    KnotCapabilities {
-        gpio: true,
-        uart: true,
-        i2c: false,
-        atlas_scientific_ezo: true,
     }
 }
 
@@ -163,56 +121,5 @@ fn apply_local_actuator_state(relay_driver: Option<&RelayDriver>, event: &Actuat
         Err(err) => {
             log::error!("Local Knot failed to apply relay state: {err:?}");
         }
-    }
-}
-
-fn event_id_from_counter(counter: u128) -> EventId {
-    EventId::from_bytes(counter.to_be_bytes())
-}
-
-fn publish_runtime_event(
-    envelope_bus: &mut EventBus<KnotMessage>,
-    event_counter: &mut u128,
-    event: KnotMessage,
-) {
-    *event_counter = event_counter.wrapping_add(1);
-    let envelope = EventEnvelope::new_with_id(
-        event_id_from_counter(*event_counter),
-        (),
-        timestamp_now(),
-        event,
-    );
-
-    if envelope_bus.producer().publish(envelope).is_err() {
-        log::debug!("Local Knot actuator event receiver dropped");
-    }
-}
-
-fn timestamp_now() -> Timestamp {
-    let unix_millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or_default();
-
-    Timestamp::from_unix_millis(unix_millis)
-}
-
-struct TokioEnvelopeHandler(mpsc::Sender<KnotMessageEnvelope>);
-
-impl EventHandler<KnotMessage> for TokioEnvelopeHandler {
-    fn handle(&mut self, event: KnotMessageEnvelope) -> Result<(), EventBusError> {
-        self.0
-            .try_send(event)
-            .map_err(|_| EventBusError::HandlerRejected)
-    }
-}
-
-struct TokioActuatorEventHandler(mpsc::Sender<EventEnvelope<ActuatorMessage>>);
-
-impl EventHandler<ActuatorMessage> for TokioActuatorEventHandler {
-    fn handle(&mut self, event: EventEnvelope<ActuatorMessage>) -> Result<(), EventBusError> {
-        self.0
-            .try_send(event)
-            .map_err(|_| EventBusError::HandlerRejected)
     }
 }

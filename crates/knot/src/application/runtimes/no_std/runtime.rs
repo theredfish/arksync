@@ -7,11 +7,14 @@ use alloc::vec::Vec;
 use core::marker::PhantomData;
 #[cfg(feature = "knot-nostd-runtime")]
 use {
-    crate::application::{KnotConfig, KnotMessage, KnotSensorBinding},
-    alloc::string::String,
+    super::actuator_mapper::actuator_config,
+    alloc::string::{String, ToString},
     arksync_actuator::application::protocol::{ActuatorConfig, ActuatorMessage, AddActuator},
     arksync_actuator::services::ActuatorService,
-    arksync_bus::{EventProducer, Timestamp},
+    arksync_event_router::EventPublisher,
+    arksync_protocol::knot::{KnotConfig, KnotSensorBinding},
+    arksync_utils::time::Timestamp,
+    arksync_utils::uuid::Uuid,
 };
 
 /// Errors returned by the platform-agnostic Knot runtime command handler.
@@ -21,12 +24,9 @@ pub enum KnotRuntimeError {
     SensorAlreadyListening,
     /// The requested serial sensor is not tracked by this Knot.
     SensorNotListening,
-    /// The runtime received a config before its Knot hardware UID was set.
+    /// The configuration would change the Knot identity assigned by the Hub.
     #[cfg(feature = "knot-nostd-runtime")]
-    KnotHardwareUidNotConfigured,
-    /// The actuator config targets another Knot hardware UID.
-    #[cfg(feature = "knot-nostd-runtime")]
-    KnotHardwareUidMismatch,
+    KnotIdMismatch,
 }
 
 /// Platform-agnostic Knot runtime state.
@@ -40,7 +40,7 @@ pub struct KnotRuntime<'bus> {
     listened_serial_sensors: Vec<SerialSensor>,
     _bus: PhantomData<&'bus ()>,
     #[cfg(feature = "knot-nostd-runtime")]
-    hardware_uid: Option<String>,
+    knot_id: Option<[u8; 16]>,
     #[cfg(feature = "knot-nostd-runtime")]
     sensor_bindings: Vec<KnotSensorBinding>,
     #[cfg(feature = "knot-nostd-runtime")]
@@ -60,24 +60,17 @@ impl<'bus> KnotRuntime<'bus> {
         &self.listened_serial_sensors
     }
 
-    /// Stores this Knot's hardware UID used to validate configuration ACKs.
-    #[cfg(feature = "knot-nostd-runtime")]
-    pub fn with_hardware_uid(mut self, hardware_uid: String) -> Self {
-        self.hardware_uid = Some(hardware_uid);
-        self
-    }
-
     /// Connects actuator runtime output to an event producer.
     ///
     /// The no_std runtime owns the actuator config state. The concrete runtime
     /// provides the producer so emitted actuator status can be transported by
     /// Tokio, Embassy, MQTT, or another bus adapter.
     #[cfg(feature = "knot-nostd-runtime")]
-    pub fn with_actuator_event_producer(
+    pub fn with_actuator_event_publisher(
         mut self,
-        event_producer: EventProducer<'bus, ActuatorMessage>,
+        event_publisher: EventPublisher<'bus, ActuatorMessage>,
     ) -> Self {
-        self.actuator_service = self.actuator_service.with_event_producer(event_producer);
+        self.actuator_service = self.actuator_service.with_event_publisher(event_publisher);
         self
     }
 
@@ -106,7 +99,7 @@ impl<'bus> KnotRuntime<'bus> {
 
     /// Observes one local sensor value by device UID for actuator rule evaluation.
     ///
-    /// The runtime uses the hub-provided sensor bindings from `KnotConfig` to
+    /// The runtime uses the hub-provided sensor bindings from the applied config to
     /// translate the physical sensor device UID into the stable `sensor_id`
     /// referenced by rules.
     #[cfg(feature = "knot-nostd-runtime")]
@@ -130,36 +123,16 @@ impl<'bus> KnotRuntime<'bus> {
             return;
         };
 
+        let sensor_id = Uuid::from_bytes(binding.sensor_id).to_string();
         #[cfg(feature = "log")]
         log::debug!(
             "Knot actuator runtime mapped sensor device_uid={} to sensor_id={} value={}",
             device_uid,
-            binding.sensor_id,
+            sensor_id,
             value
         );
         self.actuator_service
-            .observe_sensor_value(binding.sensor_id.clone(), value, occurred_at);
-    }
-
-    /// Applies one Knot protocol message to the no_std runtime state.
-    ///
-    /// `Ack` applies the hub-provided actuator configuration for this Knot,
-    /// `Actuator` applies a direct actuator command such as enable/disable, and
-    /// `Hello` is ignored because it is produced by concrete runtimes.
-    #[cfg(feature = "knot-nostd-runtime")]
-    pub fn handle_knot_message(
-        &mut self,
-        event: KnotMessage,
-        occurred_at: Timestamp,
-    ) -> Result<(), KnotRuntimeError> {
-        match event {
-            KnotMessage::Ack(ack) => self.apply_actuator_config(ack.config, occurred_at),
-            KnotMessage::Actuator(message) => {
-                self.actuator_service.handle_message(message, occurred_at);
-                Ok(())
-            }
-            KnotMessage::Hello(_) => Ok(()),
-        }
+            .observe_sensor_value(sensor_id, value, occurred_at);
     }
 
     fn listen_sensor(&mut self, sensor: SerialSensor) -> Result<(), KnotRuntimeError> {
@@ -190,31 +163,20 @@ impl<'bus> KnotRuntime<'bus> {
         Ok(())
     }
 
+    /// Apply the actuator settings and sensor bindings accepted by the Knot session.
     #[cfg(feature = "knot-nostd-runtime")]
-    fn apply_actuator_config(
+    pub fn apply_actuator_config(
         &mut self,
         config: KnotConfig,
         occurred_at: Timestamp,
     ) -> Result<(), KnotRuntimeError> {
-        let Some(hardware_uid) = &self.hardware_uid else {
-            return Err(KnotRuntimeError::KnotHardwareUidNotConfigured);
-        };
-
-        if config.hardware_uid != *hardware_uid {
-            return Err(KnotRuntimeError::KnotHardwareUidMismatch);
+        if self.knot_id.is_some_and(|id| id != config.knot_id) {
+            return Err(KnotRuntimeError::KnotIdMismatch);
         }
-
-        #[cfg(feature = "log")]
-        log::info!(
-            "Knot actuator runtime applying config knot_hardware_uid={} sensor_bindings={} actuator_configs={}",
-            config.hardware_uid,
-            config.sensor_bindings.len(),
-            config.actuator_configs.len()
-        );
-
+        self.knot_id = Some(config.knot_id);
         self.sensor_bindings = config.sensor_bindings;
 
-        for config in config.actuator_configs {
+        for config in config.actuator_configs.into_iter().map(actuator_config) {
             #[cfg(feature = "log")]
             log::info!(
                 "Knot actuator runtime applies actuator config config_id={} rules={}",

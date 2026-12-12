@@ -5,6 +5,7 @@
 mod actuator;
 mod dashboard;
 mod hub;
+mod knot;
 mod sensor;
 mod source;
 mod user;
@@ -12,6 +13,7 @@ mod user;
 pub use actuator::*;
 pub use dashboard::*;
 pub use hub::*;
+pub use knot::*;
 pub use sensor::*;
 pub use source::*;
 pub use user::*;
