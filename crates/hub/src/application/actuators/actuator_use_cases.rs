@@ -92,7 +92,10 @@ pub async fn knot_protocol_config_for_hardware_uid(
         .collect();
 
     Ok(KnotConfig {
-        version: knot.next_cfg_version as u64,
+        version: knot
+            .next_cfg_version
+            .or(knot.cfg_version)
+            .ok_or(HubActuatorError::MissingConfigVersion)? as u64,
         knot_id: *knot.id.as_bytes(),
         sensor_bindings,
         actuator_configs,

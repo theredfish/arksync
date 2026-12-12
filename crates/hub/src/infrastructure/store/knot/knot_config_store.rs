@@ -23,7 +23,7 @@ pub async fn insert_knot_config_delivery(
         r#"
         insert into knot_config_deliveries (event_id, station_knot_id, config)
         select $1, id, $4 from station_knots
-        where id = $2 and next_cfg_version = $3 and deleted_at is null
+        where id = $2 and coalesce(next_cfg_version, cfg_version) = $3 and deleted_at is null
         on conflict (event_id) do update set event_id = excluded.event_id
         where knot_config_deliveries.station_knot_id = excluded.station_knot_id
           and knot_config_deliveries.config = excluded.config
@@ -93,12 +93,10 @@ pub async fn settle_knot_config_delivery(
         update station_knots
         set cfg_version = case when $3 = 'applied'
                 then greatest(cfg_version, $2) else cfg_version end,
-            next_cfg_status = case when next_cfg_version = $2
-                and (cfg_version is null or cfg_version < $2 or $3 = 'applied')
-                then $3 else next_cfg_status end,
-            next_cfg_error = case when next_cfg_version = $2
-                and (cfg_version is null or cfg_version < $2 or $3 = 'applied')
-                then $4 else next_cfg_error end
+            next_cfg_version = case when next_cfg_version = $2 and $3 = 'applied'
+                then null else next_cfg_version end,
+            next_cfg_status = case when next_cfg_version = $2 then $3 else next_cfg_status end,
+            next_cfg_error = case when next_cfg_version = $2 then $4 else next_cfg_error end
         where id = $1 and next_cfg_version >= $2 and deleted_at is null
         "#,
     )

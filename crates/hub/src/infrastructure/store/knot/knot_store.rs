@@ -177,7 +177,7 @@ pub async fn increment_station_knot_config_version(
         r#"
         update station_knots
         set
-            next_cfg_version = next_cfg_version + 1,
+            next_cfg_version = coalesce(next_cfg_version, cfg_version) + 1,
             next_cfg_status = 'pending',
             next_cfg_error = null
         where id = $1

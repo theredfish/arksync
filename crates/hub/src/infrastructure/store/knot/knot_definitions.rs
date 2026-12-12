@@ -31,8 +31,8 @@ pub struct KnotRecord {
     pub hardware_uid: String,
     pub role: String,
     pub status: String,
-    /// Revision the Hub wants the Knot to run, even after confirmation.
-    pub next_cfg_version: i64,
+    /// Pending or rejected revision. None once the Knot is up to date.
+    pub next_cfg_version: Option<i64>,
     /// Latest revision confirmed by the Knot. None before its first success.
     pub cfg_version: Option<i64>,
     pub next_cfg_status: KnotConfigStatus,

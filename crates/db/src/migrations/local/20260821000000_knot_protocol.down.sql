@@ -8,6 +8,7 @@ drop table knot_message_receipts;
 comment on table station_knots is null;
 
 alter table station_knots
+drop constraint station_knots_config_state,
 drop column next_cfg_error,
 drop column next_cfg_status,
 drop column cfg_version,

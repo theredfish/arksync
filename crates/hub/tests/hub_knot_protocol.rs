@@ -272,7 +272,7 @@ async fn config_rejected_records_the_reason_and_is_acknowledged(
         .expect("Knot must exist");
 
     assert_eq!(knot.cfg_version, None);
-    assert_eq!(knot.next_cfg_version, 1);
+    assert_eq!(knot.next_cfg_version, Some(1));
     assert_eq!(knot.next_cfg_status, KnotConfigStatus::Rejected);
     assert_eq!(
         knot.next_cfg_error.as_deref(),
@@ -440,6 +440,7 @@ async fn configuration_results_are_correlated_and_never_regress_state(
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     assert_eq!(record.cfg_version, Some(1));
+    assert_eq!(record.next_cfg_version, Some(2));
     assert_eq!(record.next_cfg_status, KnotConfigStatus::Pending);
 
     let event = applied(uid, &v2, 2);
@@ -473,10 +474,18 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
-    assert_eq!(record.next_cfg_version, 2);
+    assert_eq!(record.next_cfg_version, None);
     assert_eq!(record.cfg_version, Some(2));
     assert_eq!(record.next_cfg_status, KnotConfigStatus::Applied);
     assert_eq!(record.next_cfg_error, None);
+
+    // A fresh Hello still receives the current snapshot when no upgrade is pending.
+    let reconnect = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
+    let KnotMessage::Ack(KnotAck::Hello { config, .. }) = &reconnect.payload else {
+        panic!("expected Hello ACK on reconnect");
+    };
+    assert_eq!(config.version, 2);
+    process(&pool, &mut registry, &applied(uid, &reconnect, 2)).await?;
 
     // A rejected new version retains the last successfully applied version.
     knot_store::increment_station_knot_config_version(&pool, record.id)
@@ -489,6 +498,7 @@ async fn configuration_results_are_correlated_and_never_regress_state(
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     assert_eq!(record.cfg_version, Some(2));
+    assert_eq!(record.next_cfg_version, Some(3));
     assert_eq!(record.next_cfg_status, KnotConfigStatus::Rejected);
     assert_eq!(record.next_cfg_error.as_deref(), Some("pin unavailable"));
     Ok(())
@@ -507,7 +517,7 @@ async fn startup_preserves_configuration_version_and_application_state(
         .find(|k| k.role == "local_hub")
         .unwrap();
     assert_eq!(local.cfg_version, None);
-    assert_eq!(local.next_cfg_version, 1);
+    assert_eq!(local.next_cfg_version, Some(1));
     assert_eq!(local.next_cfg_status, KnotConfigStatus::Pending);
     let mut registry = SensorRegistry::load(&pool).await?;
     knot_store::increment_station_knot_config_version(&pool, local.id)

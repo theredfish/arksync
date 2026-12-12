@@ -6,14 +6,19 @@ create type knot_config_status as enum ('pending', 'applied', 'rejected');
 create type knot_message_kind as enum ('con', 'non', 'ack');
 
 alter table station_knots
-add column next_cfg_version bigint not null default 1 check (next_cfg_version > 0),
-add column cfg_version bigint check (cfg_version > 0 and cfg_version <= next_cfg_version),
+add column next_cfg_version bigint default 1 check (next_cfg_version > 0),
+add column cfg_version bigint check (cfg_version > 0 and cfg_version < next_cfg_version),
 add column next_cfg_status knot_config_status not null default 'pending',
-add column next_cfg_error text;
+add column next_cfg_error text,
+add constraint station_knots_config_state check (
+    (cfg_version is not null or next_cfg_version is not null)
+    and (next_cfg_version is null) = (next_cfg_status = 'applied')
+    and (next_cfg_error is not null) = (next_cfg_status = 'rejected')
+);
 
 comment on table station_knots is 'Registry of Knots and their owning Hubs, with the desired and last confirmed configuration revisions.';
 comment on column station_knots.cfg_version is 'Latest configuration revision confirmed by the Knot. NULL until first confirmation.';
-comment on column station_knots.next_cfg_version is 'Configuration revision the Hub wants the Knot to apply. Equals cfg_version after confirmation.';
+comment on column station_knots.next_cfg_version is 'Pending or rejected revision. NULL once the Knot has confirmed the target revision.';
 
 create table knot_message_receipts (
     event_id uuid primary key,
