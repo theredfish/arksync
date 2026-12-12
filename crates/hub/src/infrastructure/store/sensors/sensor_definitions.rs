@@ -8,21 +8,8 @@ use arksync_utils::uuid::Uuid;
 use serde_json::Value;
 use sqlx::FromRow;
 
-#[derive(Clone, Debug)]
-pub struct NewSensorRecord {
-    pub station_knot_id: Uuid,
-    pub device_uid: String,
-    pub display_name: Option<String>,
-    pub sensor_kind: String,
-    pub driver: String,
-    pub protocol: String,
-    pub connection: Value,
-    pub firmware: Option<f64>,
-    pub measurement_interval_ms: i32,
-}
-
 #[derive(Clone, Debug, FromRow)]
-pub struct SensorRecord {
+pub(super) struct SensorRecord {
     pub id: Uuid,
     pub station_knot_id: Uuid,
     pub device_uid: String,

@@ -121,12 +121,12 @@ async fn maybe_configure_local_demo_actuator(
     }
     let sensor = crate::infrastructure::store::sensors::sensor_by_station_knot_id_and_device_uid(
         pool,
-        knot_id.uuid_v4(),
+        *knot_id,
         measurement.device_uid.as_ref(),
     )
     .await
     .map_err(|error| eyre!("failed to find local demo sensor: {error:?}"))?;
-    let sensor_id = sensor.id.into();
+    let sensor_id = sensor.id;
 
     let mut txn = pool
         .begin()

@@ -4,7 +4,12 @@
 
 use sqlx::PgExecutor;
 
-use crate::infrastructure::store::SensorMeasurementRecord;
+use super::sensor_measurement_definitions::{measurement_unit_as_str, SensorMeasurementRecord};
+use crate::domain::{SensorId, SensorMeasurement};
+use crate::infrastructure::store::sensor_kind_as_str;
+use arksync_event_router::{EventId, Timestamp};
+use arksync_knot::domain::KnotEventSource;
+use arksync_utils::uuid::Uuid;
 
 #[arksync_macros::error]
 pub enum SensorMeasurementStoreError {
@@ -13,8 +18,10 @@ pub enum SensorMeasurementStoreError {
 
 pub async fn insert_sensor_measurement(
     executor: impl PgExecutor<'_>,
-    record: &SensorMeasurementRecord,
+    event_id: EventId,
+    measurement: &SensorMeasurement,
 ) -> Result<(), SensorMeasurementStoreError> {
+    let KnotEventSource::Knot { hub_id, knot_id } = measurement.source;
     sqlx::query(
         r#"
         insert into sensor_measurements (
@@ -41,15 +48,15 @@ pub async fn insert_sensor_measurement(
         )
         "#,
     )
-    .bind(record.event_id)
-    .bind(record.source_parent_hub_id)
-    .bind(record.source_knot_id)
-    .bind(record.sensor_id)
-    .bind(&record.sensor_kind)
-    .bind(&record.unit)
-    .bind(record.value)
-    .bind(record.measured_at_unix_millis)
-    .bind(record.received_at_unix_millis)
+    .bind(event_id.uuid_v4())
+    .bind(hub_id.uuid_v4())
+    .bind(knot_id.uuid_v4())
+    .bind(measurement.sensor_id.uuid_v4())
+    .bind(sensor_kind_as_str(measurement.kind))
+    .bind(measurement_unit_as_str(measurement.unit))
+    .bind(measurement.value)
+    .bind(measurement.measured_at.unix_millis)
+    .bind(measurement.received_at.unix_millis)
     .execute(executor)
     .await?;
 
@@ -58,17 +65,15 @@ pub async fn insert_sensor_measurement(
 
 pub async fn list_sensor_measurements_since(
     executor: impl PgExecutor<'_>,
-    sensor_id: arksync_utils::uuid::Uuid,
-    since_unix_millis: i64,
+    sensor_id: SensorId,
+    since: Timestamp,
     limit: i64,
-) -> Result<Vec<SensorMeasurementRecord>, SensorMeasurementStoreError> {
-    let measurements = sqlx::query_as(
+) -> Result<Vec<SensorMeasurement>, SensorMeasurementStoreError> {
+    let measurements = sqlx::query_as::<_, SensorMeasurementRecord>(
         r#"
         select *
         from (
             select
-                id,
-                event_id,
                 source_parent_hub_id,
                 source_knot_id,
                 sensor_id,
@@ -86,19 +91,22 @@ pub async fn list_sensor_measurements_since(
         order by measured_at_unix_millis asc
         "#,
     )
-    .bind(sensor_id)
-    .bind(since_unix_millis)
+    .bind(sensor_id.uuid_v4())
+    .bind(since.unix_millis)
     .bind(limit)
     .fetch_all(executor)
     .await?;
 
-    Ok(measurements)
+    Ok(measurements
+        .into_iter()
+        .map(SensorMeasurement::from)
+        .collect())
 }
 
 pub async fn latest_sensor_id(
     executor: impl PgExecutor<'_>,
-) -> Result<Option<arksync_utils::uuid::Uuid>, SensorMeasurementStoreError> {
-    let sensor_id = sqlx::query_scalar(
+) -> Result<Option<SensorId>, SensorMeasurementStoreError> {
+    let sensor_id = sqlx::query_scalar::<_, Uuid>(
         r#"
         select sensor_id
         from sensor_measurements
@@ -109,17 +117,15 @@ pub async fn latest_sensor_id(
     .fetch_optional(executor)
     .await?;
 
-    Ok(sensor_id)
+    Ok(sensor_id.map(SensorId::from))
 }
 
 pub async fn latest_sensor_measurement(
     executor: impl PgExecutor<'_>,
-) -> Result<Option<SensorMeasurementRecord>, SensorMeasurementStoreError> {
-    let measurement = sqlx::query_as(
+) -> Result<Option<SensorMeasurement>, SensorMeasurementStoreError> {
+    let measurement = sqlx::query_as::<_, SensorMeasurementRecord>(
         r#"
         select
-            id,
-            event_id,
             source_parent_hub_id,
             source_knot_id,
             sensor_id,
@@ -136,5 +142,5 @@ pub async fn latest_sensor_measurement(
     .fetch_optional(executor)
     .await?;
 
-    Ok(measurement)
+    Ok(measurement.map(SensorMeasurement::from))
 }

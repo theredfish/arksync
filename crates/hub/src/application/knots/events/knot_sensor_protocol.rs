@@ -19,7 +19,7 @@ use sqlx::PgTransaction;
 
 use crate::application::{
     default_measurement_interval_ms, insert_sensor, record_sensor_measurement,
-    HubSensorEventEnvelope, SensorMeasurementInput, SensorRegistry,
+    HubSensorEventEnvelope, SensorRegistry,
 };
 use crate::domain::{Knot, PluggedSensor, SensorId};
 use crate::infrastructure::store::{knot as knot_store, sensors as sensor_store, SensorStoreError};
@@ -88,8 +88,8 @@ pub(super) async fn handle_knot_sensor_protocol(
                     ensure_sensor(txn, sensor_registry, &knot, device_uid.clone(), &sensor).await?;
                 record_sensor_measurement(
                     &mut **txn,
-                    SensorMeasurementInput {
-                        event_id,
+                    event_id,
+                    &crate::domain::SensorMeasurement {
                         source: source.clone(),
                         sensor_id,
                         kind: sensor.kind,
@@ -146,12 +146,12 @@ async fn ensure_sensor(
 
     match sensor_store::sensor_by_station_knot_id_and_device_uid(
         &mut **txn,
-        knot.id.uuid_v4(),
+        knot.id,
         device_uid.as_ref(),
     )
     .await
     {
-        Ok(record) => return Ok(record.id.into()),
+        Ok(sensor) => return Ok(sensor.id),
         Err(SensorStoreError::NotFound) => {}
         Err(error) => return Err(eyre!("failed to load sensor identity: {error:?}")),
     }

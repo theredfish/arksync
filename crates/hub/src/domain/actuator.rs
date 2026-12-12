@@ -2,35 +2,46 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+use super::SensorId;
 use arksync_knot::domain::KnotId;
 use arksync_macros::UuidV4;
+use arksync_utils::uuid::Uuid;
 use derive_more::{Display, FromStr};
 use serde::{Deserialize, Serialize};
 
 #[derive(UuidV4)]
 pub struct ActuatorId([u8; 16]);
 
-#[derive(Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    sqlx::Type, Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize,
+)]
 #[display(rename_all = "snake_case")]
 #[from_str(rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "actuator_kind", rename_all = "snake_case")]
 pub enum ActuatorKind {
     Relay,
 }
 
-#[derive(Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    sqlx::Type, Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize,
+)]
 #[display(rename_all = "snake_case")]
 #[from_str(rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "actuator_backend", rename_all = "snake_case")]
 pub enum ActuatorBackend {
     LinuxGpiod,
     EspGpio,
 }
 
-#[derive(Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    sqlx::Type, Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize,
+)]
 #[display(rename_all = "snake_case")]
 #[from_str(rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "actuator_protocol", rename_all = "snake_case")]
 pub enum ActuatorProtocol {
     Gpio,
 }
@@ -78,4 +89,19 @@ pub struct Actuator {
     pub enabled: bool,
     pub channels: Option<i32>,
     pub model: Option<String>,
+}
+
+#[derive(Clone, Debug, sqlx::FromRow)]
+pub struct ActuatorRule {
+    pub id: Uuid,
+    #[sqlx(try_from = "Uuid")]
+    pub actuator_id: ActuatorId,
+    #[sqlx(try_from = "Uuid")]
+    pub sensor_id: SensorId,
+    pub name: String,
+    pub config_version: i64,
+    pub enabled: bool,
+    pub threshold: f64,
+    pub active_when_matched: bool,
+    pub active_when_unmatched: bool,
 }

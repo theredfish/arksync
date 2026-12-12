@@ -350,6 +350,24 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
             .fetch_one(&pool)
             .await?;
 
+    let latest = arksync_hub::load_latest_sensor_measurement(&pool)
+        .await?
+        .unwrap();
+    assert_eq!(latest.measured_at, second_measured_at);
+    assert_eq!(latest.received_at, received_at);
+    let series = arksync_hub::load_latest_sensor_time_series(
+        &pool,
+        first_measured_at,
+        second_measured_at,
+        2,
+    )
+    .await?
+    .unwrap();
+    assert_eq!(series.sensor_id, latest.sensor_id);
+    assert_eq!(series.points.len(), 2);
+    assert_eq!(series.points[0].measured_at, first_measured_at);
+    assert_eq!(series.points[1].measured_at, second_measured_at);
+
     assert_eq!(first.sensor_events.len(), 2);
     assert_eq!(first.sensor_events[0].occurred_at, first_measured_at);
     assert_eq!(first.sensor_events[1].occurred_at, second_measured_at);
@@ -929,5 +947,38 @@ async fn actuator_reports_are_scoped_to_the_knot_and_replayed_without_overwritin
     assert_processed(&process(&pool, &mut registry, &enabled).await?, &enabled);
     assert_eq!(process(&pool, &mut registry, &disabled).await?, response);
     assert_eq!(read_status().await?, "active");
+    Ok(())
+}
+
+#[arksync_testing::test]
+async fn invalid_gpio_pins_cannot_become_relay_settings(
+    pool: arksync_testing::PgPool,
+) -> eyre::Result<()> {
+    let mut txn = pool.begin().await?;
+    setup_local_station(&mut txn).await?;
+    let knot = list_knots(&mut *txn).await?.pop().unwrap();
+    let id: arksync_utils::uuid::Uuid = sqlx::query_scalar(
+        "insert into actuators (station_knot_id, device_uid, kind, backend, protocol)
+         values ($1, 'bad-relay', 'relay', 'linux_gpiod', 'gpio') returning id",
+    )
+    .bind(knot.id.uuid_v4())
+    .fetch_one(&mut *txn)
+    .await?;
+    for pin in [None, Some(65_536_i32)] {
+        sqlx::query("update actuators set gpio_pin = $1 where id = $2")
+            .bind(pin)
+            .bind(id)
+            .execute(&mut *txn)
+            .await?;
+        let error = knot_protocol_config_for_hardware_uid(&mut txn, &knot.hardware_uid)
+            .await
+            .unwrap_err();
+        assert!(matches!(error,
+            arksync_hub::HubActuatorError::ActuatorStore(
+                arksync_hub::infrastructure::store::ActuatorStoreError::InvalidGpioPin(actuator_id)
+            ) if actuator_id == id
+        ));
+    }
+    txn.rollback().await?;
     Ok(())
 }

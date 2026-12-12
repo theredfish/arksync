@@ -7,10 +7,9 @@ use crate::domain::{
     ObservedSerialSensor, PluggedSensor, RegisteredSensor, Sensor, SensorId, SensorOverview,
     SensorRegistrationStatus,
 };
-use crate::infrastructure::store::{sensors as sensor_store, NewSensorRecord};
+use crate::infrastructure::store::sensors as sensor_store;
 use arksync_event_router::Timestamp;
 use arksync_knot::domain::KnotEventSource;
-use arksync_sensor::infrastructure::events::SensorConnectionMetadata;
 use arksync_sensor::sensor::DEFAULT_MEASUREMENT_INTERVAL;
 use arksync_sensor::serial_port::SerialPortMetadata;
 use sqlx::PgExecutor;
@@ -55,31 +54,14 @@ pub trait HubSensorCommandHandler {
 }
 
 pub async fn list_sensors(executor: impl PgExecutor<'_>) -> Result<Vec<Sensor>, HubSensorError> {
-    let records = sensor_store::list_sensors(executor).await?;
-
-    Ok(records.into_iter().map(Sensor::from).collect())
+    Ok(sensor_store::list_sensors(executor).await?)
 }
 
 pub async fn insert_sensor(
     executor: impl PgExecutor<'_>,
     sensor: PluggedSensor,
 ) -> Result<Sensor, HubSensorError> {
-    let record = NewSensorRecord {
-        station_knot_id: sensor.station_knot_id.uuid_v4(),
-        device_uid: sensor.device_uid.as_ref().to_string(),
-        display_name: None,
-        sensor_kind: sensor_store::sensor_kind_as_str(sensor.kind).to_string(),
-        driver: "atlas_scientific_ezo".to_string(),
-        protocol: sensor_protocol_as_str(&sensor.connection).to_string(),
-        connection: serde_json::to_value(&sensor.connection)
-            .expect("sensor connection metadata should serialize"),
-        firmware: sensor.firmware,
-        measurement_interval_ms: sensor.measurement_interval_ms,
-    };
-
-    let sensor = sensor_store::insert_sensor(executor, &record).await?;
-
-    Ok(sensor.into())
+    Ok(sensor_store::insert_sensor(executor, &sensor).await?)
 }
 
 #[derive(Default)]
@@ -223,11 +205,4 @@ impl HubSensorCommandHandler for HubService {
 
 pub fn default_measurement_interval_ms() -> i32 {
     DEFAULT_MEASUREMENT_INTERVAL.as_millis() as i32
-}
-
-fn sensor_protocol_as_str(connection: &SensorConnectionMetadata) -> &'static str {
-    match connection {
-        SensorConnectionMetadata::Uart(_) => "uart",
-        SensorConnectionMetadata::I2c { .. } => "i2c",
-    }
 }
