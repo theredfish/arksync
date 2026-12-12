@@ -19,11 +19,11 @@ use eyre::{eyre, Result, WrapErr};
 use sqlx::PgTransaction;
 
 use crate::application::{
-    default_measurement_interval_ms, insert_sensor, record_sensor_measurement,
-    HubSensorEventEnvelope, SensorRegistry,
+    find_or_insert_plugged_sensor, record_sensor_measurement, HubSensorEventEnvelope,
+    SensorRegistry,
 };
-use crate::domain::{Knot, PluggedSensor, SensorId};
-use crate::infrastructure::store::{knot as knot_store, sensors as sensor_store, SensorStoreError};
+use crate::domain::{Knot, SensorId};
+use crate::infrastructure::store::knot as knot_store;
 
 pub(super) async fn handle_knot_sensor_protocol(
     txn: &mut PgTransaction<'_>,
@@ -61,7 +61,9 @@ pub(super) async fn handle_knot_sensor_protocol(
             let device_uid = device_uid(&provisioned.device_uid)?;
             let sensor = measured_sensor(&provisioned.sensor);
             let sensor_id =
-                ensure_sensor(txn, sensor_registry, &knot, device_uid.clone(), &sensor).await?;
+                find_or_insert_plugged_sensor(txn, sensor_registry, knot.id, &device_uid, &sensor)
+                    .await
+                    .wrap_err("failed to find or insert provisioned sensor")?;
             remembered_sensors.push((device_uid.to_string(), sensor_id));
             projected_events.push(EventEnvelope::new_with_id(
                 event_id,
@@ -85,8 +87,15 @@ pub(super) async fn handle_knot_sensor_protocol(
             for measurement in &batch.measurements {
                 let device_uid = device_uid(&measurement.device_uid)?;
                 let sensor = measured_sensor(&measurement.sensor);
-                let sensor_id =
-                    ensure_sensor(txn, sensor_registry, &knot, device_uid.clone(), &sensor).await?;
+                let sensor_id = find_or_insert_plugged_sensor(
+                    txn,
+                    sensor_registry,
+                    knot.id,
+                    &device_uid,
+                    &sensor,
+                )
+                .await
+                .wrap_err("failed to find or insert measured sensor")?;
                 record_sensor_measurement(
                     &mut **txn,
                     event_id,
@@ -109,7 +118,7 @@ pub(super) async fn handle_knot_sensor_protocol(
                     measurement.measured_at,
                     SensorEvent::SensorMeasurementRecorded(SensorMeasurementRecorded {
                         device_uid,
-                        sensor: sensor.clone(),
+                        sensor,
                         measurement: SensorMeasurement {
                             value: measurement.value,
                             unit: measurement_unit(measurement.unit),
@@ -132,46 +141,6 @@ pub(super) struct SensorProtocolEffects {
     pub events: Vec<HubSensorEventEnvelope>,
     pub knot_id: KnotId,
     pub remembered_sensors: Vec<(String, SensorId)>,
-}
-
-async fn ensure_sensor(
-    txn: &mut PgTransaction<'_>,
-    registry: &SensorRegistry,
-    knot: &Knot,
-    device_uid: DeviceUid,
-    sensor: &MeasuredSensor,
-) -> Result<SensorId> {
-    if let Some(sensor_id) = registry.sensor_id(knot.id, device_uid.as_ref()) {
-        return Ok(sensor_id);
-    }
-
-    match sensor_store::sensor_by_station_knot_id_and_device_uid(
-        &mut **txn,
-        knot.id,
-        device_uid.as_ref(),
-    )
-    .await
-    {
-        Ok(sensor) => return Ok(sensor.id),
-        Err(SensorStoreError::NotFound) => {}
-        Err(error) => return Err(eyre!("failed to load sensor identity: {error:?}")),
-    }
-
-    let inserted = insert_sensor(
-        &mut **txn,
-        PluggedSensor {
-            station_knot_id: knot.id,
-            device_uid,
-            kind: sensor.kind,
-            connection: sensor.connection.clone(),
-            firmware: sensor.firmware,
-            measurement_interval_ms: default_measurement_interval_ms(),
-        },
-    )
-    .await
-    .wrap_err("failed to register sensor from Knot message")?;
-
-    Ok(inserted.id)
 }
 
 fn knot_source(knot: &Knot) -> KnotEventSource {

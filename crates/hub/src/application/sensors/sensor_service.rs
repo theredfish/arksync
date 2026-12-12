@@ -2,17 +2,19 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use crate::application::HubSensorError;
+use crate::application::{HubSensorError, SensorRegistry};
 use crate::domain::{
     ObservedSerialSensor, PluggedSensor, RegisteredSensor, Sensor, SensorId, SensorOverview,
     SensorRegistrationStatus,
 };
-use crate::infrastructure::store::sensors as sensor_store;
-use arksync_knot::domain::KnotEventSource;
+use crate::infrastructure::store::{sensors as sensor_store, SensorStoreError};
+use arksync_knot::domain::{KnotEventSource, KnotId};
+use arksync_sensor::device_uid::DeviceUid;
+use arksync_sensor::infrastructure::events::MeasuredSensor;
 use arksync_sensor::sensor::DEFAULT_MEASUREMENT_INTERVAL;
 use arksync_sensor::serial_port::SerialPortMetadata;
 use arksync_utils::time::Timestamp;
-use sqlx::PgExecutor;
+use sqlx::{PgExecutor, PgTransaction};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HubError {
@@ -62,6 +64,51 @@ pub async fn insert_sensor(
     sensor: PluggedSensor,
 ) -> Result<Sensor, HubSensorError> {
     Ok(sensor_store::insert_sensor(executor, &sensor).await?)
+}
+
+pub(crate) async fn find_or_insert_plugged_sensor(
+    txn: &mut PgTransaction<'_>,
+    registry: &SensorRegistry,
+    station_knot_id: KnotId,
+    device_uid: &DeviceUid,
+    sensor: &MeasuredSensor,
+) -> Result<SensorId, HubSensorError> {
+    if let Some(id) = find_sensor_id(&mut **txn, registry, station_knot_id, device_uid).await? {
+        return Ok(id);
+    }
+
+    let plugged_sensor = PluggedSensor {
+        station_knot_id,
+        device_uid: device_uid.clone(),
+        kind: sensor.kind,
+        connection: sensor.connection.clone(),
+        firmware: sensor.firmware,
+        measurement_interval_ms: default_measurement_interval_ms(),
+    };
+    Ok(insert_sensor(&mut **txn, plugged_sensor).await?.id)
+}
+
+async fn find_sensor_id(
+    executor: impl PgExecutor<'_>,
+    registry: &SensorRegistry,
+    station_knot_id: KnotId,
+    device_uid: &DeviceUid,
+) -> Result<Option<SensorId>, HubSensorError> {
+    if let Some(id) = registry.sensor_id(station_knot_id, device_uid.as_ref()) {
+        return Ok(Some(id));
+    }
+
+    match sensor_store::sensor_by_station_knot_id_and_device_uid(
+        executor,
+        station_knot_id,
+        device_uid.as_ref(),
+    )
+    .await
+    {
+        Ok(sensor) => Ok(Some(sensor.id)),
+        Err(SensorStoreError::NotFound) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 #[derive(Default)]

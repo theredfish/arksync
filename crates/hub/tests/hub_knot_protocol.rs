@@ -15,7 +15,7 @@ use arksync_protocol::knot::{
     KnotConfigRejected, KnotControlMessage, KnotEnvelope, KnotHello, KnotMeasurementUnit,
     KnotMessage, KnotPayload, KnotRejectionReason, KnotSensorConnection, KnotSensorDescriptor,
     KnotSensorKind, KnotSensorMeasurement, KnotSensorMeasurementBatch, KnotSensorMessage,
-    KnotSerialPort,
+    KnotSensorProvisioned, KnotSerialPort,
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor};
 use arksync_utils::time::Timestamp;
@@ -56,6 +56,21 @@ fn hello(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
     )
 }
 
+const DEVICE_UID: &str = "rkfTHk12L9ZCY39z";
+
+fn sensor_descriptor() -> KnotSensorDescriptor {
+    KnotSensorDescriptor {
+        hardware_uid: "DK0HFBFB".to_string(),
+        kind: KnotSensorKind::Temperature,
+        connection: KnotSensorConnection::Uart(KnotSerialPort {
+            port_name: "/dev/ttyUSB0".to_string(),
+            serial_number: "DK0HFBFB".to_string(),
+            baud_rate: 9_600,
+        }),
+        firmware: Some(2.15),
+    }
+}
+
 fn measurement(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
     EventEnvelope::new_with_id(
         event_id,
@@ -66,17 +81,8 @@ fn measurement(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
         KnotMessage::Con(KnotPayload::Sensor(KnotSensorMessage::Measurements(
             KnotSensorMeasurementBatch {
                 measurements: vec![KnotSensorMeasurement {
-                    device_uid: "rkfTHk12L9ZCY39z".to_string(),
-                    sensor: KnotSensorDescriptor {
-                        hardware_uid: "DK0HFBFB".to_string(),
-                        kind: KnotSensorKind::Temperature,
-                        connection: KnotSensorConnection::Uart(KnotSerialPort {
-                            port_name: "/dev/ttyUSB0".to_string(),
-                            serial_number: "DK0HFBFB".to_string(),
-                            baud_rate: 9_600,
-                        }),
-                        firmware: Some(2.15),
-                    },
+                    device_uid: DEVICE_UID.to_string(),
+                    sensor: sensor_descriptor(),
                     value: 28.8,
                     unit: KnotMeasurementUnit::Celsius,
                     measured_at: timestamp(1_779_999_999_500),
@@ -295,6 +301,49 @@ async fn config_rejected_records_the_reason_and_is_acknowledged(
 }
 
 #[arksync_testing::test]
+async fn measurement_reuses_provisioned_sensor_even_with_an_empty_registry(
+    pool: arksync_testing::PgPool,
+) -> eyre::Result<()> {
+    let mut txn = pool.begin().await?;
+    setup_local_station(&mut txn).await?;
+    txn.commit().await?;
+    let mut registry = SensorRegistry::default();
+    let uid = "arksync-local-knot";
+    let provisioned = knot_event(
+        EventId::new(),
+        uid,
+        KnotMessage::Con(KnotPayload::Sensor(KnotSensorMessage::Provisioned(
+            KnotSensorProvisioned {
+                device_uid: DEVICE_UID.to_string(),
+                sensor: sensor_descriptor(),
+            },
+        ))),
+    );
+    assert_processed(
+        &process(&pool, &mut registry, &provisioned).await?,
+        &provisioned,
+    );
+    let sensors = list_sensors(&pool).await?;
+    assert_eq!(sensors.len(), 1);
+    let sensor = &sensors[0];
+    assert_eq!(sensor.device_uid, DEVICE_UID);
+    assert_eq!(
+        registry.sensor_id(sensor.station_knot_id, DEVICE_UID),
+        Some(sensor.id)
+    );
+
+    let mut empty_registry = SensorRegistry::default();
+    let event = measurement(EventId::new(), uid);
+    assert_processed(&process(&pool, &mut empty_registry, &event).await?, &event);
+    let latest = arksync_hub::load_latest_sensor_measurement(&pool)
+        .await?
+        .unwrap();
+    assert_eq!(latest.sensor_id, sensor.id);
+    assert_eq!(list_sensors(&pool).await?, sensors);
+    Ok(())
+}
+
+#[arksync_testing::test]
 async fn duplicate_measurement_batch_has_one_durable_effect(
     pool: arksync_testing::PgPool,
 ) -> eyre::Result<()> {
@@ -347,7 +396,8 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     .fetch_all(&pool)
     .await?;
     let sensor_count: i64 =
-        sqlx::query_scalar("select count(*) from sensors where device_uid = 'rkfTHk12L9ZCY39z'")
+        sqlx::query_scalar("select count(*) from sensors where device_uid = $1")
+            .bind(DEVICE_UID)
             .fetch_one(&pool)
             .await?;
 
