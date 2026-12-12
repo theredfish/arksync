@@ -62,7 +62,7 @@ mod tests {
     fn event_router_delivers_matching_events() {
         let mut router = EventRouter::new();
         router.subscribe_where(
-            |event: &EventEnvelope<TestEvent>| matches!(event.payload, TestEvent::Observed { .. }),
+            |event| matches!(event.payload, TestEvent::Observed { .. }),
             |_event: &EventEnvelope<TestEvent>| Ok(()),
         );
         let event = EventEnvelope::new_with_id(
@@ -85,7 +85,7 @@ mod tests {
     fn event_router_skips_filtered_events() {
         let mut router = EventRouter::new();
         router.subscribe_where(
-            |event: &EventEnvelope<TestEvent>| matches!(event.payload, TestEvent::Observed { .. }),
+            |event| matches!(event.payload, TestEvent::Observed { .. }),
             |_event: &EventEnvelope<TestEvent>| Ok(()),
         );
         let event = EventEnvelope::new_with_id(

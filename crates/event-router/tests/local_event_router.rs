@@ -65,7 +65,7 @@ fn sensor_event() -> SensorEventEnvelope {
 fn sends_sensor_event_through_embassy_local_event_router() {
     let mut router = EventRouter::new();
     router.subscribe_where(
-        |event: &SensorEventEnvelope| {
+        |event| {
             matches!(
                 event.payload,
                 SensorEvent::SerialSensorPlugged(SerialSensorPlugged { .. })
@@ -87,7 +87,7 @@ async fn sends_sensor_event_through_tokio_local_event_router() {
     let (hub_tx, mut hub_rx) = tokio::sync::mpsc::channel(1);
     let mut router = EventRouter::new();
     router.subscribe_where(
-        |event: &SensorEventEnvelope| {
+        |event| {
             matches!(
                 event.payload,
                 SensorEvent::SerialSensorPlugged(SerialSensorPlugged { .. })
@@ -128,7 +128,7 @@ async fn bridges_embassy_knot_channel_to_tokio_hub_channel() {
 
     let mut knot_router = EventRouter::new();
     knot_router.subscribe_where(
-        |event: &SensorEventEnvelope| {
+        |event| {
             matches!(
                 event.payload,
                 SensorEvent::SerialSensorPlugged(SerialSensorPlugged { .. })

@@ -19,26 +19,6 @@ pub struct DispatchReport {
     pub rejected: usize,
 }
 
-/// Decides whether a subscription should receive an event.
-pub trait EventFilter<Payload, Source = ()> {
-    fn matches(&self, event: &EventEnvelope<Payload, Source>) -> bool;
-}
-
-impl<Payload, Source, Filter> EventFilter<Payload, Source> for Filter
-where
-    Filter: Fn(&EventEnvelope<Payload, Source>) -> bool,
-{
-    fn matches(&self, event: &EventEnvelope<Payload, Source>) -> bool {
-        self(event)
-    }
-}
-
-impl<Payload, Source> EventFilter<Payload, Source> for () {
-    fn matches(&self, _event: &EventEnvelope<Payload, Source>) -> bool {
-        true
-    }
-}
-
 /// Handles one event selected by a local subscription.
 pub trait EventHandler<Payload, Source = ()> {
     fn handle(&mut self, event: &EventEnvelope<Payload, Source>) -> Result<(), EventHandlerError>;
@@ -53,19 +33,11 @@ where
     }
 }
 
+type Predicate<Payload, Source> = dyn Fn(&EventEnvelope<Payload, Source>) -> bool + Send;
+
 struct EventSubscription<Payload, Source> {
-    filter: Box<dyn EventFilter<Payload, Source> + Send>,
+    filter: Box<Predicate<Payload, Source>>,
     handler: Box<dyn EventHandler<Payload, Source> + Send>,
-}
-
-impl<Payload, Source> EventSubscription<Payload, Source> {
-    fn matches(&self, event: &EventEnvelope<Payload, Source>) -> bool {
-        self.filter.matches(event)
-    }
-
-    fn handle(&mut self, event: &EventEnvelope<Payload, Source>) -> Result<(), EventHandlerError> {
-        self.handler.handle(event)
-    }
 }
 
 /// Runtime-independent router for synchronous, in-process fan-out.
@@ -90,12 +62,12 @@ impl<Payload, Source> EventRouter<Payload, Source> {
     where
         Handler: EventHandler<Payload, Source> + Send + 'static,
     {
-        self.subscribe_where((), handler);
+        self.subscribe_where(|_| true, handler);
     }
 
     pub fn subscribe_where<Filter, Handler>(&mut self, filter: Filter, handler: Handler)
     where
-        Filter: EventFilter<Payload, Source> + Send + 'static,
+        Filter: Fn(&EventEnvelope<Payload, Source>) -> bool + Send + 'static,
         Handler: EventHandler<Payload, Source> + Send + 'static,
     {
         self.subscriptions.push(EventSubscription {
@@ -112,12 +84,12 @@ impl<Payload, Source> EventRouter<Payload, Source> {
         let mut report = DispatchReport::default();
 
         for subscription in &mut self.subscriptions {
-            if !subscription.matches(event) {
+            if !(subscription.filter)(event) {
                 continue;
             }
 
             report.matched += 1;
-            match subscription.handle(event) {
+            match subscription.handler.handle(event) {
                 Ok(()) => report.delivered += 1,
                 Err(EventHandlerError::Rejected) => report.rejected += 1,
             }
