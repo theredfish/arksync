@@ -4,43 +4,16 @@
 
 use arksync_actuator::application::protocol::{
     ActuatorBackend, ActuatorConfig, ActuatorConnection, ActuatorDescriptor, ActuatorKind,
-    ActuatorProtocol, ActuatorRuleAssertion, ActuatorRuleConfig, ActuatorRuleEffect,
-    GpioActuatorConnection,
+    ActuatorMessage, ActuatorProtocol, ActuatorRuleAssertion, ActuatorRuleConfig,
+    ActuatorRuleEffect, GpioActuatorConnection,
 };
 use arksync_protocol::knot::{
     KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorKind,
-    KnotActuatorProtocol, KnotActuatorRuleAssertion, KnotActuatorRuleEffect,
-    KnotConfig as ProtocolKnotConfig,
+    KnotActuatorMessage, KnotActuatorProtocol, KnotActuatorRuleAssertion, KnotActuatorRuleEffect,
+    KnotActuatorStatus,
 };
 
-use crate::application::{LegacyKnotActuatorConfig, LegacyKnotSensorBinding};
-use crate::domain::KnotId;
-
-pub(super) fn legacy_actuator_config(
-    hardware_uid: String,
-    config: &ProtocolKnotConfig,
-) -> LegacyKnotActuatorConfig {
-    LegacyKnotActuatorConfig {
-        hardware_uid,
-        knot_id: KnotId::from_bytes(config.knot_id),
-        sensor_bindings: config
-            .sensor_bindings
-            .iter()
-            .map(|binding| LegacyKnotSensorBinding {
-                sensor_id: arksync_utils::uuid::Uuid::from_bytes(binding.sensor_id).to_string(),
-                device_uid: binding.device_uid.clone(),
-            })
-            .collect(),
-        actuator_configs: config
-            .actuator_configs
-            .iter()
-            .cloned()
-            .map(legacy_actuator)
-            .collect(),
-    }
-}
-
-fn legacy_actuator(config: KnotActuatorConfig) -> ActuatorConfig {
+pub(super) fn actuator_config(config: KnotActuatorConfig) -> ActuatorConfig {
     ActuatorConfig {
         config_id: config.config_id,
         version: config.version,
@@ -95,4 +68,42 @@ fn legacy_actuator(config: KnotActuatorConfig) -> ActuatorConfig {
             })
             .collect(),
     }
+}
+
+/// Map observations to the wire contract. Local commands never leave the Knot.
+pub fn knot_actuator_message(event: ActuatorMessage) -> Option<KnotActuatorMessage> {
+    Some(match event {
+        ActuatorMessage::ConfigApplied(applied) => KnotActuatorMessage::ConfigApplied {
+            config_id: applied.config_id,
+            version: applied.version,
+        },
+        ActuatorMessage::ConfigRejected(rejected) => KnotActuatorMessage::ConfigRejected {
+            config_id: rejected.config_id,
+            version: rejected.version,
+            reason: rejected.reason,
+        },
+        ActuatorMessage::RuntimeStatus(status) => KnotActuatorMessage::RuntimeStatus {
+            actuators: status
+                .actuators
+                .into_iter()
+                .map(|actuator| KnotActuatorStatus {
+                    config_id: actuator.config_id,
+                    version: actuator.version,
+                    enabled: actuator.enabled,
+                })
+                .collect(),
+        },
+        ActuatorMessage::ActuatorStateChanged(state) => KnotActuatorMessage::StateChanged {
+            config_id: state.config_id,
+            actuator_id: state.actuator_id,
+            rule_id: state.rule_id,
+            sensor_id: state.sensor_id,
+            sensor_value: state.sensor_value,
+            active: state.active,
+        },
+        ActuatorMessage::AddActuator(_)
+        | ActuatorMessage::EnableActuator(_)
+        | ActuatorMessage::DisableActuator(_)
+        | ActuatorMessage::RemoveActuator(_) => return None,
+    })
 }

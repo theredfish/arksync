@@ -18,9 +18,8 @@ use eyre::{eyre, Result, WrapErr};
 use tokio_util::sync::CancellationToken;
 
 use crate::application::{
-    ensure_local_demo_temperature_relay_rule, handle_actuator_runtime_event,
-    knot_protocol_config_for_hardware_uid, HubKnotSession, HubKnotSessionHandle,
-    HubSensorEventEnvelope, HubService,
+    ensure_local_demo_temperature_relay_rule, knot_protocol_config_for_hardware_uid,
+    HubKnotSession, HubKnotSessionHandle, HubSensorEventEnvelope, HubService,
 };
 use crate::config::CONFIG;
 use crate::infrastructure::store::knot as knot_store;
@@ -57,8 +56,6 @@ impl HubRuntime {
         });
         let mut session_task = tokio::spawn(session.run(shutdown.child_token()));
         let mut session_running = true;
-        let (legacy_actuator_event_tx, mut legacy_actuator_event_rx) =
-            tokio::sync::mpsc::channel(100);
         let knot_shutdown = shutdown.child_token();
         let knot_runtime = tokio::spawn(async move {
             TokioKnotRuntime::run_until(
@@ -69,7 +66,6 @@ impl HubRuntime {
                     keep_alive_config: KeepAliveConfig::default(),
                 },
                 knot_link,
-                legacy_actuator_event_tx,
                 knot_shutdown,
             )
             .await;
@@ -89,16 +85,6 @@ impl HubRuntime {
                 result = &mut session_task, if session_running => {
                     log::error!("Local Knot session stopped: {result:?}");
                     session_running = false;
-                }
-                Some(event) = legacy_actuator_event_rx.recv() => {
-                    let arksync_knot::application::LegacyKnotActuatorMessage::Actuator(event) = event.payload else {
-                        log::debug!("Hub ignored non-actuator message on legacy actuator path");
-                        continue;
-                    };
-
-                    if let Err(error) = handle_actuator_runtime_event(pool, event).await {
-                        log::error!("Hub failed to process legacy actuator event: {error:?}");
-                    }
                 }
                 else => break,
             }

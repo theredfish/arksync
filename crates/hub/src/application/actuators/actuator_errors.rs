@@ -7,6 +7,7 @@ use crate::infrastructure::store::{ActuatorStoreError, KnotStoreError, SensorSto
 #[arksync_macros::error]
 pub enum HubActuatorError {
     MissingConfigVersion,
+    InvalidReport,
     KnotStore(KnotStoreError),
     ActuatorStore(ActuatorStoreError),
     SensorStore(SensorStoreError),

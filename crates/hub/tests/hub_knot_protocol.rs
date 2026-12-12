@@ -4,12 +4,17 @@
 
 use arksync_event_router::{EventEnvelope, EventId, Timestamp};
 use arksync_hub::infrastructure::store::knot::{self as knot_store, KnotConfigStatus};
-use arksync_hub::{handle_knot_protocol_event, list_knots, setup_local_station, SensorRegistry};
+use arksync_hub::{
+    ensure_local_demo_temperature_relay_rule, handle_knot_protocol_event,
+    knot_protocol_config_for_hardware_uid, list_knots, list_sensors, setup_local_station,
+    SensorRegistry,
+};
 use arksync_protocol::knot::{
-    KnotAck, KnotCapabilities, KnotConfigApplied, KnotConfigRejected, KnotControlMessage,
-    KnotEnvelope, KnotHello, KnotMeasurementUnit, KnotMessage, KnotPayload, KnotRejectionReason,
-    KnotSensorConnection, KnotSensorDescriptor, KnotSensorKind, KnotSensorMeasurement,
-    KnotSensorMeasurementBatch, KnotSensorMessage, KnotSerialPort,
+    KnotAck, KnotActuatorMessage, KnotActuatorStatus, KnotCapabilities, KnotConfigApplied,
+    KnotConfigRejected, KnotControlMessage, KnotEnvelope, KnotHello, KnotMeasurementUnit,
+    KnotMessage, KnotPayload, KnotRejectionReason, KnotSensorConnection, KnotSensorDescriptor,
+    KnotSensorKind, KnotSensorMeasurement, KnotSensorMeasurementBatch, KnotSensorMessage,
+    KnotSerialPort,
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor};
 
@@ -849,5 +854,80 @@ async fn configure_ack_commits_its_result_without_producing_another_ack(
     assert!(!result.accepted);
     assert!(result.acknowledged.is_none());
     assert!(result.response.is_none());
+    Ok(())
+}
+
+#[arksync_testing::test]
+async fn actuator_reports_are_scoped_to_the_knot_and_replayed_without_overwriting_state(
+    pool: arksync_testing::PgPool,
+) -> eyre::Result<()> {
+    let mut txn = pool.begin().await?;
+    setup_local_station(&mut txn).await?;
+    txn.commit().await?;
+    let mut registry = SensorRegistry::load(&pool).await?;
+    let uid = "relay-knot";
+    for peer in [uid, "other-knot"] {
+        process(&pool, &mut registry, &hello(EventId::new(), peer)).await?;
+    }
+    process(&pool, &mut registry, &measurement(EventId::new(), uid)).await?;
+    let sensor = list_sensors(&pool).await?.pop().unwrap();
+    let mut txn = pool.begin().await?;
+    let relay =
+        ensure_local_demo_temperature_relay_rule(&mut txn, sensor.station_knot_id, sensor.id)
+            .await?;
+    knot_store::increment_station_knot_config_version(&mut *txn, sensor.station_knot_id.uuid_v4())
+        .await?;
+    let config = knot_protocol_config_for_hardware_uid(&mut txn, uid).await?;
+    txn.commit().await?;
+    assert_eq!(config.sensor_bindings[0].sensor_id, *sensor.id.as_bytes());
+    let actuator = &config.actuator_configs[0];
+    assert_eq!(actuator.config_id, relay.id.to_string());
+    assert_eq!(actuator.rules[0].sensor_id, sensor.id.to_string());
+
+    let status = |version, enabled| KnotActuatorStatus {
+        config_id: actuator.config_id.clone(),
+        version,
+        enabled,
+    };
+    let report = |source: &str, actuators| {
+        knot_event(
+            EventId::new(),
+            source,
+            KnotActuatorMessage::RuntimeStatus { actuators },
+        )
+    };
+    let disabled = report(uid, vec![status(1, false)]);
+    let mut buffer = [0; 256];
+    let frame = encode_frame(&disabled, &mut buffer).unwrap();
+    let decoded: KnotEnvelope = decode_frame(frame).unwrap();
+    assert_eq!(decoded, disabled);
+    let response = process(&pool, &mut registry, &decoded).await?;
+    assert_processed(&response, &disabled);
+    let read_status = || {
+        sqlx::query_scalar::<_, String>("select status::text from actuators where id = $1")
+            .bind(relay.id.uuid_v4())
+            .fetch_one(&pool)
+    };
+    assert_eq!(read_status().await?, "disabled");
+
+    for invalid in [
+        report("other-knot", vec![status(1, true)]),
+        report(uid, vec![status(1, true), status(2, false)]),
+    ] {
+        let reply = process(&pool, &mut registry, &invalid).await?;
+        assert_eq!(
+            reply.payload,
+            KnotMessage::Ack(KnotAck::Rejected {
+                event_id: invalid.id,
+                reason: KnotRejectionReason::InvalidPayload,
+            })
+        );
+        assert_eq!(read_status().await?, "disabled");
+    }
+
+    let enabled = report(uid, vec![status(1, true)]);
+    assert_processed(&process(&pool, &mut registry, &enabled).await?, &enabled);
+    assert_eq!(process(&pool, &mut registry, &disabled).await?, response);
+    assert_eq!(read_status().await?, "active");
     Ok(())
 }

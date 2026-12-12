@@ -12,12 +12,10 @@ use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
 
-use crate::application::runtimes::tokio::actuator_config_mapper::legacy_actuator_config;
 use crate::application::runtimes::tokio::sensor_message_mapper::knot_sensor_message;
 use crate::application::{
-    KeepAliveConfig, LegacyKnotActuatorEnvelope, LegacyKnotActuatorMessage, RetryPolicy,
-    TokioKnotActuatorInput, TokioKnotActuatorService, TokioKnotSensorService, TokioKnotSession,
-    TokioMessageLink,
+    KeepAliveConfig, RetryPolicy, TokioKnotActuatorInput, TokioKnotActuatorService,
+    TokioKnotSensorService, TokioKnotSession, TokioMessageLink,
 };
 
 /// Boot configuration for the Tokio Knot runtime.
@@ -35,36 +33,25 @@ pub struct TokioKnotRuntimeConfig {
 /// Tokio runner for the portable Knot protocol and local hardware services.
 ///
 /// The runner supplies scheduling, wall-clock timestamps, generated EventIds,
-/// and a Tokio message link. Sensor events enter the portable outbox before
-/// transmission. Actuator events still use the legacy local channel until the
-/// actuator protocol is migrated in a later change.
+/// and a Tokio message link. Sensor and actuator reports share
+/// the same session and portable outbox.
 pub struct TokioKnotRuntime;
 
 impl TokioKnotRuntime {
     pub async fn run(
         config: TokioKnotRuntimeConfig,
         protocol_link: TokioMessageLink<KnotEnvelope>,
-        legacy_actuator_event_tx: mpsc::Sender<LegacyKnotActuatorEnvelope>,
     ) {
-        Self::run_until(
-            config,
-            protocol_link,
-            legacy_actuator_event_tx,
-            CancellationToken::new(),
-        )
-        .await;
+        Self::run_until(config, protocol_link, CancellationToken::new()).await;
     }
 
     /// Starts hardware independently from the session; only explicit shutdown stops it.
     pub async fn run_until(
         config: TokioKnotRuntimeConfig,
         protocol_link: TokioMessageLink<KnotEnvelope>,
-        legacy_actuator_event_tx: mpsc::Sender<LegacyKnotActuatorEnvelope>,
         shutdown: CancellationToken,
     ) {
         let _shutdown_on_drop = shutdown.clone().drop_guard();
-        let hardware_uid = config.hardware_uid.clone();
-        let actuator_hardware_uid = hardware_uid.clone();
         let session = TokioKnotSession::new(config, protocol_link);
         let session_handle = session.handle();
         let mut status = session_handle.status();
@@ -78,17 +65,11 @@ impl TokioKnotRuntime {
                 .run()
                 .await;
         });
-        hardware_tasks.spawn(async move {
-            TokioKnotActuatorService::with_channels(
-                actuator_input_rx,
-                legacy_actuator_event_tx,
-                actuator_hardware_uid,
-            )
-            .run()
-            .await;
-        });
+        let actuator_service =
+            TokioKnotActuatorService::new(actuator_input_rx, session_handle.clone());
+        hardware_tasks.spawn(actuator_service.run());
 
-        let mut last_config = None;
+        let mut last_config_version = None;
         loop {
             tokio::select! {
                 _ = shutdown.cancelled() => break,
@@ -101,16 +82,13 @@ impl TokioKnotRuntime {
                     }
                 }
                 Ok(()) = status.changed(), if session_running => {
-                    let applied_config = status.borrow_and_update().config.clone();
-                    if let Some(config) = applied_config {
-                        if last_config.as_ref() != Some(&config) {
-                            let legacy = legacy_actuator_config(hardware_uid.clone(), &config);
-                            let _ = actuator_input_tx
-                                .send(TokioKnotActuatorInput::Message(
-                                    LegacyKnotActuatorMessage::ApplyConfig(legacy),
-                                ))
-                                .await;
-                            last_config = Some(config);
+                    let config = status.borrow_and_update().config.clone();
+                    if let Some(config) = config.filter(|c| Some(c.version) != last_config_version) {
+                        let version = config.version;
+                        if actuator_input_tx.send(TokioKnotActuatorInput::ApplyConfig(config)).await.is_err() {
+                            log::error!("Knot actuator service stopped before applying configuration");
+                        } else {
+                            last_config_version = Some(version);
                         }
                     }
                 }

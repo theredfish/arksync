@@ -11,7 +11,7 @@ use arksync_protocol::ArkSyncActor;
 use eyre::{Result, WrapErr};
 use sqlx::PgPool;
 
-use crate::application::register_knot_hello;
+use crate::application::{handle_actuator_runtime_event, register_knot_hello, HubActuatorError};
 use crate::application::{HubSensorEventEnvelope, SensorRegistry};
 use crate::config::CONFIG;
 use crate::infrastructure::store::{
@@ -174,6 +174,16 @@ pub async fn handle_knot_protocol_event(
                     return Ok(reject(KnotRejectionReason::InvalidPayload));
                 }
                 Err(error) => return Err(error),
+            }
+        }
+        KnotMessage::Con(KnotPayload::Actuator(message)) => {
+            match handle_actuator_runtime_event(&mut txn, hardware_uid, message).await {
+                Ok(()) => {}
+                Err(HubActuatorError::InvalidReport) => {
+                    txn.rollback().await?;
+                    return Ok(reject(KnotRejectionReason::InvalidPayload));
+                }
+                Err(error) => return Err(error.into()),
             }
         }
         KnotMessage::Ack(ack) => {

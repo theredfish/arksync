@@ -11,7 +11,6 @@ use crate::infrastructure::store::{
     actuators as actuator_store, knot as knot_store, sensors as sensor_store, ActuatorRecord,
     ActuatorRuleRecord, ActuatorStoreError, NewActuatorRecord, NewActuatorRuleRecord,
 };
-use arksync_actuator::application::protocol::RuntimeStatus;
 use arksync_knot::domain::KnotId;
 use arksync_protocol::knot::{
     KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
@@ -114,23 +113,6 @@ pub async fn ensure_local_demo_temperature_relay_rule(
     ensure_local_demo_relay_rule(txn, actuator.id.uuid_v4(), sensor_id).await?;
 
     Ok(actuator)
-}
-
-pub async fn record_actuator_runtime_status(
-    txn: &mut PgTransaction<'_>,
-    status: &RuntimeStatus,
-) -> Result<(), HubActuatorError> {
-    for actuator in &status.actuators {
-        actuator_store::update_actuator_runtime_status(
-            &mut **txn,
-            &actuator.config_id,
-            actuator.version as i64,
-            actuator.enabled,
-        )
-        .await?;
-    }
-
-    Ok(())
 }
 
 fn actuator_config_from_actuator(

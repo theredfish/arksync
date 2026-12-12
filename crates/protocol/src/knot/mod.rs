@@ -4,11 +4,13 @@
 
 //! Wire contract used for communication between Hubs and Knots.
 
+mod actuator;
 mod config;
 mod control;
 mod message;
 mod sensor;
 
+pub use actuator::*;
 pub use config::*;
 pub use control::*;
 pub use message::*;

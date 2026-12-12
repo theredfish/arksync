@@ -201,23 +201,23 @@ pub async fn insert_actuator(
 
 pub async fn update_actuator_runtime_status(
     executor: impl PgExecutor<'_>,
-    actuator_id: &str,
+    station_knot_id: arksync_utils::uuid::Uuid,
+    actuator_id: arksync_utils::uuid::Uuid,
     config_version: i64,
     enabled: bool,
 ) -> Result<(), ActuatorStoreError> {
     let result = sqlx::query(
         r#"
         update actuators
-        set
-            config_version = greatest(config_version, $2),
-            status = case
-                when $3 then 'active'::actuator_status
+        set status = case
+                when $4 then 'active'::actuator_status
                 else 'disabled'::actuator_status
             end
-        where id = $1::uuid
-            and deleted_at is null
+        where station_knot_id = $1 and id = $2
+            and config_version = $3 and deleted_at is null
         "#,
     )
+    .bind(station_knot_id)
     .bind(actuator_id)
     .bind(config_version)
     .bind(enabled)

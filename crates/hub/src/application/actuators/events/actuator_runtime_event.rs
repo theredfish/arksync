@@ -2,64 +2,69 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use crate::application::record_actuator_runtime_status;
-use arksync_actuator::application::protocol::ActuatorMessage;
-use eyre::{Result, WrapErr};
-use sqlx::PgPool;
+use crate::application::HubActuatorError;
+use crate::infrastructure::store::{actuators, knot, ActuatorStoreError, KnotStoreError};
+use arksync_protocol::knot::KnotActuatorMessage;
+use arksync_utils::uuid::Uuid;
+use sqlx::PgTransaction;
 
 pub(crate) async fn handle_actuator_runtime_event(
-    pool: &PgPool,
-    event: ActuatorMessage,
-) -> Result<()> {
+    txn: &mut PgTransaction<'_>,
+    hardware_uid: &str,
+    event: &KnotActuatorMessage,
+) -> Result<(), HubActuatorError> {
+    let knot = match knot::station_knot_by_hardware_uid(&mut **txn, hardware_uid).await {
+        Ok(knot) => knot,
+        Err(KnotStoreError::NotFound) => return Err(HubActuatorError::InvalidReport),
+        Err(error) => return Err(error.into()),
+    };
     match event {
-        ActuatorMessage::ConfigApplied(applied) => {
-            log::info!(
-                "Local Knot applied actuator config config_id={} version={}",
-                applied.config_id,
-                applied.version
-            );
+        KnotActuatorMessage::ConfigApplied { config_id, version } => {
+            log::info!("Knot {hardware_uid} applied actuator config {config_id} version={version}");
         }
-        ActuatorMessage::ConfigRejected(rejected) => {
-            log::error!(
-                "Local Knot rejected actuator config config_id={} version={} reason={}",
-                rejected.config_id,
-                rejected.version,
-                rejected.reason
-            );
+        KnotActuatorMessage::ConfigRejected {
+            config_id,
+            version,
+            reason,
+        } => {
+            log::error!("Knot {hardware_uid} rejected actuator config {config_id} version={version} reason={reason}");
         }
-        ActuatorMessage::RuntimeStatus(status) => {
-            log::debug!(
-                "Local Knot actuator runtime status rules={} actuators={} last_seen_sensor_values={}",
-                status.rules.len(),
-                status.actuators.len(),
-                status.last_seen_sensor_values.len()
-            );
-            let mut txn = pool
-                .begin()
+        KnotActuatorMessage::StateChanged {
+            actuator_id,
+            rule_id,
+            sensor_id,
+            sensor_value,
+            active,
+            ..
+        } => {
+            if !sensor_value.is_finite() {
+                return Err(HubActuatorError::InvalidReport);
+            }
+            log::info!("Knot {hardware_uid} actuator decision actuator_id={actuator_id} rule_id={rule_id} sensor_id={sensor_id} value={sensor_value} active={active}");
+        }
+        KnotActuatorMessage::RuntimeStatus { actuators } => {
+            for actuator in actuators {
+                let id = Uuid::parse_str(&actuator.config_id)
+                    .map_err(|_| HubActuatorError::InvalidReport)?;
+                let version =
+                    i64::try_from(actuator.version).map_err(|_| HubActuatorError::InvalidReport)?;
+                match actuators::update_actuator_runtime_status(
+                    &mut **txn,
+                    knot.id,
+                    id,
+                    version,
+                    actuator.enabled,
+                )
                 .await
-                .wrap_err("failed to begin actuator runtime status transaction")?;
-            record_actuator_runtime_status(&mut txn, &status)
-                .await
-                .wrap_err("failed to record local Knot actuator runtime status")?;
-            txn.commit()
-                .await
-                .wrap_err("failed to commit actuator runtime status transaction")?;
+                {
+                    Ok(()) => {}
+                    Err(ActuatorStoreError::NotFound) => {
+                        return Err(HubActuatorError::InvalidReport)
+                    }
+                    Err(error) => return Err(error.into()),
+                }
+            }
         }
-        ActuatorMessage::ActuatorStateChanged(state) => {
-            log::info!(
-                "Local Knot actuator state changed actuator_id={} rule_id={} sensor_id={} value={} active={}",
-                state.actuator_id,
-                state.rule_id,
-                state.sensor_id,
-                state.sensor_value,
-                state.active
-            );
-        }
-        ActuatorMessage::AddActuator(_)
-        | ActuatorMessage::EnableActuator(_)
-        | ActuatorMessage::DisableActuator(_)
-        | ActuatorMessage::RemoveActuator(_) => {}
     }
-
     Ok(())
 }

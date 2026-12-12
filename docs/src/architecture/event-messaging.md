@@ -74,7 +74,7 @@ Protocol enum variants are append-only within a version because Postcard encodes
 | `Non(Control(...))` or `Non(Sensor(...))` | Send once; retain locally only while the transport is full. | Process without an ACK or response. |
 | `Ack(...)` | Send once; replay when its original CON is received again. | Consume the correlated result without acknowledging it. |
 
-`requires_ack()` is true only for `Con`. `Control` and `Sensor` classify business payloads independently. Currently the Knot application port supports CON payloads and NON sensor messages; the Hub also accepts NON heartbeats. Hello and configuration workflows require CON because their outcomes must be confirmed.
+`requires_ack()` is true only for `Con`. `Control`, `Sensor`, and `Actuator` classify business payloads independently. Currently the Knot application port supports CON payloads and NON sensor messages; the Hub also accepts NON heartbeats. Hello and configuration workflows require CON because their outcomes must be confirmed.
 
 An ACK means processing succeeded or reached an explicit rejection. For durable Hub operations, it is emitted after commit. `Ack::Processed` carries only the original `event_id`; `Ack::Hello`, `Ack::ConfigApplied`, and `Ack::ConfigRejected` carry a piggybacked result. `Ack::Rejected` carries a protocol rejection reason, replacing the former NACK message. A sender consumes the important result before removing the CON from its outbox.
 
@@ -147,7 +147,7 @@ The Knot binds to the Hub identified by its Hello acknowledgement. The Hub binds
 
 Sending does not await a full transport while holding up ACK reception. The Knot advances retry time only after a successful send and retains pending reliable messages when the link is full. Heartbeat probes are bounded to one pending request and are replaced after expiry. The Hub bounds its response queue and pauses incoming processing when that queue fills; cancellation and presence expiry remain scheduled, including while a transactional handler awaits PostgreSQL. Handler execution has a five-second deadline. A timeout produces no ACK, allowing the sender to retry.
 
-Session handles provide local queue acceptance, not end-to-end delivery confirmation. The Knot handle's nonblocking publish returns an unsent message on saturation or unsupported publication. ACKs belong to the protocol runtime. CON and NON application queues are separate so a full reliable outbox does not prevent best-effort sends. The current hardware adapter logs and discards a sensor message that cannot enter this queue; live-data prioritization and coalescing belong to the next sensor milestone. The Hub handle accepts `Configure` commands for its established peer, waits for queue capacity, and registers each delivery before enqueueing it. The legacy hardware services remain running if the communication session closes, with their last applied configuration; explicit runtime shutdown stops their parent tasks. The sensor service's internal task shutdown is a separate lifecycle improvement.
+Session handles provide local queue acceptance, not end-to-end delivery confirmation. The Knot handle's nonblocking publish returns an unsent message on saturation or unsupported publication. ACKs belong to the protocol runtime. CON and NON application queues are separate so a full reliable outbox does not prevent best-effort sends. The hardware adapters log and discard sensor or actuator reports that cannot enter this queue; live-data prioritization and coalescing belong to the next sensor milestone. The Hub handle accepts `Configure` commands for its established peer, waits for queue capacity, and registers each delivery before enqueueing it. The hardware services remain running if the communication session closes, with their last applied configuration; explicit runtime shutdown stops their parent tasks. The sensor service's internal task shutdown is a separate lifecycle improvement.
 
 ## Sensor Messages
 
@@ -158,6 +158,14 @@ Each measurement has a `measured_at` timestamp in Unix milliseconds (UTC), which
 The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends `Ack::Processed` after commit. When an event ID arrives again, the Hub compares the full decoded envelope with `received_envelope`. A match replays the original `response_envelope` if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave `response_envelope` empty.
 
 An invalid sensor identity or non-finite measurement produces `Ack::Rejected(InvalidPayload)` for a CON. The whole batch rolls back, including its receipt and sensor registrations; the registry cache changes only after commit. Database failures remain retryable and produce no ACK.
+
+## Actuator Messages
+
+The Hub includes actuator settings, rules, and sensor bindings in `KnotConfig`. The Knot maps that configuration to its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.
+
+`KnotActuatorMessage::ConfigApplied` and `ConfigRejected` describe one actuator. They are separate from the control messages that confirm the whole Knot configuration. `StateChanged` reports a rule decision. Only feedback from a driver could confirm the physical relay state.
+
+`RuntimeStatus` carries the enabled state and revision of each actuator. The Hub updates only actuators belonging to the reporting Knot at the stored revision. It commits the entire snapshot with the receipt before acknowledging it. A duplicate replays the original ACK without reapplying the snapshot.
 
 ## Retry And Failure Semantics
 
@@ -187,5 +195,3 @@ These concepts have separate roles:
 - A transport adapter moves complete protocol frames. MQTT, LoRa, Zenoh, or another transport must not redefine the messages.
 
 The current Raspberry Pi runtime uses a pair of bounded Tokio endpoints for its in-process Hub/Knot link. Tests also exercise the same contract over TCP with Postcard framing and reconnection. A future ESP32 runtime will drive the portable state machine with its embedded executor and transport adapter.
-
-Actuator execution still has a clearly named legacy local channel while its messages are migrated to the versioned protocol. This compatibility path is temporary and does not define the future wire contract.

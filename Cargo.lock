@@ -231,7 +231,6 @@ dependencies = [
 name = "arksync-hub"
 version = "0.1.0"
 dependencies = [
- "arksync-actuator",
  "arksync-config",
  "arksync-db",
  "arksync-event-router",

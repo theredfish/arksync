@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{KnotAck, KnotControlMessage, KnotSensorMessage};
+use super::{KnotAck, KnotActuatorMessage, KnotControlMessage, KnotSensorMessage};
 use crate::ArkSyncEnvelope;
 
 /// Versioned message envelope exchanged between a Hub and a Knot.
@@ -38,6 +38,7 @@ impl KnotMessage {
 pub enum KnotPayload {
     Control(KnotControlMessage),
     Sensor(KnotSensorMessage),
+    Actuator(KnotActuatorMessage),
 }
 
 impl From<KnotControlMessage> for KnotMessage {
@@ -49,6 +50,12 @@ impl From<KnotControlMessage> for KnotMessage {
 impl From<KnotSensorMessage> for KnotMessage {
     fn from(message: KnotSensorMessage) -> Self {
         Self::Con(KnotPayload::Sensor(message))
+    }
+}
+
+impl From<KnotActuatorMessage> for KnotMessage {
+    fn from(message: KnotActuatorMessage) -> Self {
+        Self::Con(KnotPayload::Actuator(message))
     }
 }
 
