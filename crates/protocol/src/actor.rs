@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::string::String;
-use arksync_event_router::EventEnvelope;
 use serde::{Deserialize, Serialize};
 
 /// Actor that claims authorship of an ArkSync protocol message.
@@ -15,6 +14,3 @@ pub enum ArkSyncActor {
     Hub { hub_id: [u8; 16] },
     Knot { hardware_uid: String },
 }
-
-/// Common envelope used by actor-specific ArkSync message contracts.
-pub type ArkSyncEnvelope<Message> = EventEnvelope<Message, ArkSyncActor>;

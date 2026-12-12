@@ -14,9 +14,11 @@ extern crate alloc;
 
 mod actor;
 mod config;
+mod envelope;
 mod frame;
 pub mod knot;
 
 pub use actor::*;
 pub use config::*;
+pub use envelope::*;
 pub use frame::*;
