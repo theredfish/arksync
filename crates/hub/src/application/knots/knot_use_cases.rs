@@ -4,12 +4,13 @@
 
 use crate::application::{knot_protocol_config_for_hardware_uid, HubKnotError};
 use crate::config::CONFIG;
-use crate::infrastructure::store::{knot as knot_store, KnotRecord, NewKnotRecord};
+use crate::domain::{Knot, KnotRole, KnotStatus, NewKnot};
+use crate::infrastructure::store::knot as knot_store;
 use arksync_protocol::knot::{KnotConfig as ProtocolKnotConfig, KnotHello as ProtocolKnotHello};
 use arksync_utils::uuid::new_v4;
 use sqlx::{PgExecutor, PgTransaction};
 
-pub async fn list_knots(executor: impl PgExecutor<'_>) -> Result<Vec<KnotRecord>, HubKnotError> {
+pub async fn list_knots(executor: impl PgExecutor<'_>) -> Result<Vec<Knot>, HubKnotError> {
     Ok(knot_store::list_station_knots(executor).await?)
 }
 
@@ -24,19 +25,19 @@ pub async fn register_knot_hello(
 async fn ensure_station_knot_for_hardware_uid(
     txn: &mut PgTransaction<'_>,
     hardware_uid: &str,
-) -> Result<KnotRecord, HubKnotError> {
+) -> Result<Knot, HubKnotError> {
     let role = if hardware_uid == CONFIG.local_knot_hardware_uid {
-        "local_hub"
+        KnotRole::LocalHub
     } else {
-        "remote_knot"
+        KnotRole::RemoteKnot
     };
-    let knot = NewKnotRecord {
-        id: new_v4(),
-        hub_id: CONFIG.local_hub_id,
+    let knot = NewKnot {
+        id: new_v4().into(),
+        hub_id: CONFIG.local_hub_id.into(),
         name: default_knot_name(hardware_uid),
         hardware_uid: hardware_uid.to_string(),
-        role: role.to_string(),
-        status: "awake".to_string(),
+        role,
+        status: KnotStatus::Awake,
     };
 
     Ok(knot_store::find_or_insert_station_knot_by_hardware_uid(txn, &knot).await?)

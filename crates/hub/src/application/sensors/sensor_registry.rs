@@ -6,12 +6,12 @@ use std::collections::HashMap;
 
 use crate::application::{list_sensors, HubSensorError};
 use crate::domain::SensorId;
-use arksync_utils::uuid::Uuid;
+use arksync_knot::domain::KnotId;
 use sqlx::PgExecutor;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct SensorIdentityKey {
-    station_knot_id: Uuid,
+    station_knot_id: KnotId,
     device_uid: String,
 }
 
@@ -28,7 +28,7 @@ impl SensorRegistry {
             .map(|sensor| {
                 (
                     SensorIdentityKey {
-                        station_knot_id: sensor.station_knot_id.uuid_v4(),
+                        station_knot_id: sensor.station_knot_id,
                         device_uid: sensor.device_uid,
                     },
                     sensor.id,
@@ -41,7 +41,7 @@ impl SensorRegistry {
         })
     }
 
-    pub fn sensor_id(&self, station_knot_id: Uuid, device_uid: &str) -> Option<SensorId> {
+    pub fn sensor_id(&self, station_knot_id: KnotId, device_uid: &str) -> Option<SensorId> {
         self.sensors_by_device_uid
             .get(&SensorIdentityKey {
                 station_knot_id,
@@ -52,7 +52,7 @@ impl SensorRegistry {
 
     pub fn remember_sensor(
         &mut self,
-        station_knot_id: Uuid,
+        station_knot_id: KnotId,
         device_uid: String,
         sensor_id: SensorId,
     ) {

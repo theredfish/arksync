@@ -62,7 +62,7 @@ pub async fn knot_protocol_config_for_hardware_uid(
 ) -> Result<KnotConfig, HubActuatorError> {
     let knot = knot_store::station_knot_by_hardware_uid(&mut **txn, hardware_uid).await?;
     let actuator_records =
-        actuator_store::list_actuators_by_station_knot_id(&mut **txn, knot.id).await?;
+        actuator_store::list_actuators_by_station_knot_id(&mut **txn, knot.id.uuid_v4()).await?;
     let actuator_rules = actuator_store::list_actuator_rules_by_actuator_ids(
         &mut **txn,
         &actuator_ids(&actuator_records),
@@ -71,7 +71,7 @@ pub async fn knot_protocol_config_for_hardware_uid(
     let sensor_bindings = sensor_store::list_sensors(&mut **txn)
         .await?
         .into_iter()
-        .filter(|sensor| sensor.station_knot_id == knot.id)
+        .filter(|sensor| sensor.station_knot_id == knot.id.uuid_v4())
         .map(|sensor| KnotSensorBinding {
             sensor_id: *sensor.id.as_bytes(),
             device_uid: sensor.device_uid,

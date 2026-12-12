@@ -7,7 +7,7 @@ use arksync_protocol::knot::KnotConfig;
 use arksync_utils::uuid::Uuid;
 use sqlx::{PgExecutor, PgTransaction};
 
-use super::KnotConfigStatus;
+use crate::domain::KnotConfigStatus;
 
 /// Register the exact configuration before sending it. Reusing an ID with
 /// different content or issuing a version other than the desired one fails.

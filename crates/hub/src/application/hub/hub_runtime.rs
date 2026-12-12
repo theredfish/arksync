@@ -135,7 +135,7 @@ async fn maybe_configure_local_demo_actuator(
     ensure_local_demo_temperature_relay_rule(&mut txn, *knot_id, sensor_id)
         .await
         .wrap_err("failed to ensure local demo relay rule")?;
-    knot_store::increment_station_knot_config_version(&mut *txn, knot_id.uuid_v4())
+    knot_store::increment_station_knot_config_version(&mut *txn, *knot_id)
         .await
         .map_err(|error| eyre!("failed to increment Knot config version: {error:?}"))?;
     let config = knot_protocol_config_for_hardware_uid(&mut txn, &CONFIG.local_knot_hardware_uid)

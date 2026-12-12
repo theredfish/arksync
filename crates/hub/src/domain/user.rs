@@ -13,8 +13,12 @@ pub struct User {
 
 impl User {
     pub fn new(username: String, password: String) -> Self {
+        Self::with_id(new_v4(), username, password)
+    }
+
+    pub(crate) fn with_id(id: Uuid, username: String, password: String) -> Self {
         Self {
-            id: new_v4(),
+            id,
             username,
             password,
         }

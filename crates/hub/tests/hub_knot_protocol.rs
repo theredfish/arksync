@@ -3,7 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventId, Timestamp};
-use arksync_hub::infrastructure::store::knot::{self as knot_store, KnotConfigStatus};
+use arksync_hub::infrastructure::store::knot as knot_store;
+use arksync_hub::KnotConfigStatus;
 use arksync_hub::{
     ensure_local_demo_temperature_relay_rule, handle_knot_protocol_event,
     knot_protocol_config_for_hardware_uid, list_knots, list_sensors, setup_local_station,
@@ -519,7 +520,7 @@ async fn startup_preserves_configuration_version_and_application_state(
     let local = list_knots(&pool)
         .await?
         .into_iter()
-        .find(|k| k.role == "local_hub")
+        .find(|k| k.role == arksync_hub::KnotRole::LocalHub)
         .unwrap();
     assert_eq!(local.cfg_version, None);
     assert_eq!(local.next_cfg_version, Some(1));
@@ -875,8 +876,7 @@ async fn actuator_reports_are_scoped_to_the_knot_and_replayed_without_overwritin
     let relay =
         ensure_local_demo_temperature_relay_rule(&mut txn, sensor.station_knot_id, sensor.id)
             .await?;
-    knot_store::increment_station_knot_config_version(&mut *txn, sensor.station_knot_id.uuid_v4())
-        .await?;
+    knot_store::increment_station_knot_config_version(&mut *txn, sensor.station_knot_id).await?;
     let config = knot_protocol_config_for_hardware_uid(&mut txn, uid).await?;
     txn.commit().await?;
     assert_eq!(config.sensor_bindings[0].sensor_id, *sensor.id.as_bytes());

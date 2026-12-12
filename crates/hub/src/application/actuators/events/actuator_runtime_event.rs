@@ -50,7 +50,7 @@ pub(crate) async fn handle_actuator_runtime_event(
                     i64::try_from(actuator.version).map_err(|_| HubActuatorError::InvalidReport)?;
                 match actuators::update_actuator_runtime_status(
                     &mut **txn,
-                    knot.id,
+                    knot.id.uuid_v4(),
                     id,
                     version,
                     actuator.enabled,

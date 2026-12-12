@@ -21,10 +21,8 @@ use crate::application::{
     default_measurement_interval_ms, insert_sensor, record_sensor_measurement,
     HubSensorEventEnvelope, SensorMeasurementInput, SensorRegistry,
 };
-use crate::domain::{PluggedSensor, SensorId};
-use crate::infrastructure::store::{
-    knot as knot_store, sensors as sensor_store, KnotRecord, SensorStoreError,
-};
+use crate::domain::{Knot, PluggedSensor, SensorId};
+use crate::infrastructure::store::{knot as knot_store, sensors as sensor_store, SensorStoreError};
 
 pub(super) async fn handle_knot_sensor_protocol(
     txn: &mut PgTransaction<'_>,
@@ -131,14 +129,14 @@ pub(super) async fn handle_knot_sensor_protocol(
 
 pub(super) struct SensorProtocolEffects {
     pub events: Vec<HubSensorEventEnvelope>,
-    pub knot_id: arksync_utils::uuid::Uuid,
+    pub knot_id: KnotId,
     pub remembered_sensors: Vec<(String, SensorId)>,
 }
 
 async fn ensure_sensor(
     txn: &mut PgTransaction<'_>,
     registry: &SensorRegistry,
-    knot: &KnotRecord,
+    knot: &Knot,
     device_uid: DeviceUid,
     sensor: &MeasuredSensor,
 ) -> Result<SensorId> {
@@ -148,7 +146,7 @@ async fn ensure_sensor(
 
     match sensor_store::sensor_by_station_knot_id_and_device_uid(
         &mut **txn,
-        knot.id,
+        knot.id.uuid_v4(),
         device_uid.as_ref(),
     )
     .await
@@ -161,7 +159,7 @@ async fn ensure_sensor(
     let inserted = insert_sensor(
         &mut **txn,
         PluggedSensor {
-            station_knot_id: KnotId::from(knot.id),
+            station_knot_id: knot.id,
             device_uid,
             kind: sensor.kind,
             connection: sensor.connection.clone(),
@@ -175,10 +173,10 @@ async fn ensure_sensor(
     Ok(inserted.id)
 }
 
-fn knot_source(knot: &KnotRecord) -> KnotEventSource {
+fn knot_source(knot: &Knot) -> KnotEventSource {
     KnotEventSource::Knot {
-        hub_id: KnotHubId::from(knot.hub_id),
-        knot_id: KnotId::from(knot.id),
+        hub_id: KnotHubId::from(knot.hub_id.uuid_v4()),
+        knot_id: knot.id,
     }
 }
 

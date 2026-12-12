@@ -3,30 +3,29 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use crate::config::CONFIG;
-use crate::infrastructure::store::{
-    hub as hub_store, knot as knot_store, HubRecord, NewKnotRecord, SystemUserRecord,
-};
+use crate::domain::{KnotRole, KnotStatus, NewHub, NewKnot, User};
+use crate::infrastructure::store::{hub as hub_store, knot as knot_store};
 use sqlx::PgTransaction;
 
 pub async fn setup_local_station(txn: &mut PgTransaction<'_>) -> Result<(), sqlx::Error> {
-    let user = SystemUserRecord {
-        id: CONFIG.local_system_user_id,
-        username: CONFIG.local_system_username.clone(),
-        password: CONFIG.local_system_password.clone(),
-    };
-    let hub = HubRecord {
-        id: CONFIG.local_hub_id,
-        user_id: CONFIG.local_system_user_id,
+    let user = User::with_id(
+        CONFIG.local_system_user_id,
+        CONFIG.local_system_username.clone(),
+        CONFIG.local_system_password.clone(),
+    );
+    let hub = NewHub {
+        id: CONFIG.local_hub_id.into(),
+        user_id: user.id(),
         name: CONFIG.local_hub_name.clone(),
         hardware_uid: CONFIG.local_hub_hardware_uid.clone(),
     };
-    let knot = NewKnotRecord {
-        id: CONFIG.local_knot_id,
-        hub_id: CONFIG.local_hub_id,
+    let knot = NewKnot {
+        id: CONFIG.local_knot_id.into(),
+        hub_id: hub.id,
         name: CONFIG.local_knot_name.clone(),
         hardware_uid: CONFIG.local_knot_hardware_uid.clone(),
-        role: "local_hub".to_string(),
-        status: "awake".to_string(),
+        role: KnotRole::LocalHub,
+        status: KnotStatus::Awake,
     };
 
     hub_store::upsert_system_user(&mut **txn, &user).await?;
