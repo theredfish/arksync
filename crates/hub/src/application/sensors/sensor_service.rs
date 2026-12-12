@@ -4,13 +4,13 @@
 
 use crate::application::HubSensorError;
 use crate::domain::{
-    ObservedSerialSensor, PluggedSensor, RegisteredSensor, Sensor, SensorId, SensorMeasurement,
-    SensorOverview, SensorRegistrationStatus,
+    ObservedSerialSensor, PluggedSensor, RegisteredSensor, Sensor, SensorId, SensorOverview,
+    SensorRegistrationStatus,
 };
 use crate::infrastructure::store::{sensors as sensor_store, NewSensorRecord};
 use arksync_event_router::Timestamp;
 use arksync_knot::domain::KnotEventSource;
-use arksync_sensor::infrastructure::events::{SensorConnectionMetadata, SensorMeasurementRecorded};
+use arksync_sensor::infrastructure::events::SensorConnectionMetadata;
 use arksync_sensor::sensor::DEFAULT_MEASUREMENT_INTERVAL;
 use arksync_sensor::serial_port::SerialPortMetadata;
 use sqlx::PgExecutor;
@@ -86,7 +86,6 @@ pub async fn insert_sensor(
 pub struct HubService {
     registered_sensors: Vec<RegisteredSensor>,
     observed_serial_sensors: Vec<ObservedSerialSensor>,
-    sensor_measurements: Vec<SensorMeasurement>,
 }
 
 impl HubService {
@@ -182,10 +181,6 @@ impl HubService {
         overview
     }
 
-    pub fn list_sensor_measurements(&self) -> Vec<SensorMeasurement> {
-        self.sensor_measurements.clone()
-    }
-
     pub(crate) fn observe_serial_sensor(
         &mut self,
         source: KnotEventSource,
@@ -210,24 +205,6 @@ impl HubService {
             first_observed_at: observed_at,
             last_observed_at: observed_at,
             last_received_at: received_at,
-        });
-    }
-
-    pub(crate) fn record_sensor_measurement(
-        &mut self,
-        source: KnotEventSource,
-        sensor_id: SensorId,
-        event: SensorMeasurementRecorded,
-        received_at: Timestamp,
-    ) {
-        self.sensor_measurements.push(SensorMeasurement {
-            source,
-            sensor_id,
-            kind: event.sensor.kind,
-            value: event.measurement.value,
-            unit: event.measurement.unit,
-            measured_at: event.measurement.measured_at,
-            received_at,
         });
     }
 }

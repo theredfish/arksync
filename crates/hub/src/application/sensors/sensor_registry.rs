@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use crate::application::{insert_sensor, list_sensors, HubSensorError};
-use crate::domain::{PluggedSensor, SensorId};
+use crate::application::{list_sensors, HubSensorError};
+use crate::domain::SensorId;
 use arksync_utils::uuid::Uuid;
 use sqlx::PgExecutor;
 
@@ -39,26 +39,6 @@ impl SensorRegistry {
         Ok(Self {
             sensors_by_device_uid,
         })
-    }
-
-    pub async fn ensure_sensor_registered(
-        &mut self,
-        executor: impl PgExecutor<'_>,
-        sensor: PluggedSensor,
-    ) -> Result<SensorId, HubSensorError> {
-        let key = SensorIdentityKey {
-            station_knot_id: sensor.station_knot_id.uuid_v4(),
-            device_uid: sensor.device_uid.as_ref().to_string(),
-        };
-
-        if let Some(sensor_id) = self.sensors_by_device_uid.get(&key) {
-            return Ok(*sensor_id);
-        }
-
-        let registered_sensor = insert_sensor(executor, sensor).await?;
-        self.sensors_by_device_uid.insert(key, registered_sensor.id);
-
-        Ok(registered_sensor.id)
     }
 
     pub fn sensor_id(&self, station_knot_id: Uuid, device_uid: &str) -> Option<SensorId> {

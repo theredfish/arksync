@@ -298,31 +298,6 @@ pub async fn actuator_rule_by_actuator_sensor_name(
     rule.ok_or(ActuatorStoreError::NotFound)
 }
 
-pub async fn delete_actuator_rule_by_actuator_sensor_name(
-    executor: impl PgExecutor<'_>,
-    actuator_id: arksync_utils::uuid::Uuid,
-    sensor_id: arksync_utils::uuid::Uuid,
-    name: &str,
-) -> Result<(), ActuatorStoreError> {
-    sqlx::query(
-        r#"
-        update actuator_rules
-        set deleted_at = now()
-        where actuator_id = $1
-            and sensor_id = $2
-            and name = $3
-            and deleted_at is null
-        "#,
-    )
-    .bind(actuator_id)
-    .bind(sensor_id)
-    .bind(name)
-    .execute(executor)
-    .await?;
-
-    Ok(())
-}
-
 pub async fn insert_actuator_rule(
     executor: impl PgExecutor<'_>,
     rule: &NewActuatorRuleRecord,

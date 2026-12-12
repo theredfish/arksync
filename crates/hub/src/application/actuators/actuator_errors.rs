@@ -9,5 +9,4 @@ pub enum HubActuatorError {
     KnotStore(KnotStoreError),
     ActuatorStore(ActuatorStoreError),
     SensorStore(SensorStoreError),
-    Uuid(arksync_utils::uuid::Error),
 }
