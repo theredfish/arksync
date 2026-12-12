@@ -8,10 +8,10 @@ use crate::domain::{
     SensorRegistrationStatus,
 };
 use crate::infrastructure::store::sensors as sensor_store;
-use arksync_event_router::Timestamp;
 use arksync_knot::domain::KnotEventSource;
 use arksync_sensor::sensor::DEFAULT_MEASUREMENT_INTERVAL;
 use arksync_sensor::serial_port::SerialPortMetadata;
+use arksync_utils::time::Timestamp;
 use sqlx::PgExecutor;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

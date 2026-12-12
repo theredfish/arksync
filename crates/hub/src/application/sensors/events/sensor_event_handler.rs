@@ -3,8 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use crate::application::{HubError, HubService};
-use arksync_event_router::Timestamp;
 use arksync_sensor::infrastructure::events::SensorEvent;
+use arksync_utils::time::Timestamp;
 
 use super::sensor_plugged::handle_sensor_plugged;
 use super::sensor_provisioning_conflict::handle_sensor_provisioning_conflict;

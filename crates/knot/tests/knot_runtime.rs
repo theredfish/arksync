@@ -8,7 +8,7 @@ use arksync_knot::application::{
 #[cfg(feature = "knot-nostd-runtime")]
 use {
     arksync_actuator::application::protocol::ActuatorMessage,
-    arksync_event_router::{EventEnvelope, EventRouter, Timestamp},
+    arksync_event_router::{EventEnvelope, EventRouter},
     arksync_knot::application::knot_actuator_message,
     arksync_protocol::knot::{
         KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
@@ -16,6 +16,7 @@ use {
         KnotActuatorRuleAssertion, KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection,
         KnotSensorBinding,
     },
+    arksync_utils::time::Timestamp,
 };
 
 fn serial_sensor(serial_number: &str) -> SerialSensor {

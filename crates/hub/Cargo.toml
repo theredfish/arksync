@@ -16,7 +16,7 @@ arksync-knot = { workspace = true, features = ["knot-tokio-runtime", "uuid-v4"] 
 arksync-protocol.workspace = true
 arksync-macros.workspace = true
 arksync-sensor.workspace = true
-arksync-utils.workspace = true
+arksync-utils = { workspace = true, features = ["std"] }
 derive_more = { workspace = true, features = ["display", "from", "from_str", "std"] }
 eyre.workspace = true
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }

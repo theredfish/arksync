@@ -2,12 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotControlMessage, KnotEnvelope, KnotHello, KnotMessage,
     KnotPayload,
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor, ProtocolFrameError, CONFIG};
+use arksync_utils::time::Timestamp;
 
 fn hello_envelope() -> KnotEnvelope {
     EventEnvelope::new_with_id(

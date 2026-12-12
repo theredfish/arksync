@@ -153,6 +153,8 @@ Session handles provide local queue acceptance, not end-to-end delivery confirma
 
 Sensor discovery, provisioning conflicts, provisioning, and measurements use `KnotSensorMessage`. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.
 
+Event envelopes and sensor readings share `arksync_utils::time::Timestamp`. Its `from_unix_millis` constructor works in `no_std` with a value supplied by the device. The `std` feature also provides `Timestamp::now()` for reading the host clock.
+
 Each measurement has a `measured_at` timestamp in Unix milliseconds (UTC), which the Knot captures when the sensor read completes. The Hub preserves that timestamp for time-series queries and records its own `received_at` separately. The difference includes time spent in queues and transport as well as any offset between the two clocks.
 
 The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends `Ack::Processed` after commit. When an event ID arrives again, the Hub compares the full decoded envelope with `received_envelope`. A match replays the original `response_envelope` if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave `response_envelope` empty.

@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_hub::infrastructure::store::knot as knot_store;
 use arksync_hub::KnotConfigStatus;
 use arksync_hub::{
@@ -18,6 +18,7 @@ use arksync_protocol::knot::{
     KnotSerialPort,
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor};
+use arksync_utils::time::Timestamp;
 
 fn timestamp(unix_millis: i64) -> Timestamp {
     Timestamp::from_unix_millis(unix_millis)

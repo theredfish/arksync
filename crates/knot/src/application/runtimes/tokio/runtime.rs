@@ -3,9 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use std::string::String;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use arksync_event_router::Timestamp;
 use arksync_protocol::knot::{KnotCapabilities, KnotEnvelope, KnotMessage as ProtocolKnotMessage};
 use arksync_sensor::infrastructure::events::SensorEvent;
 use tokio::sync::mpsc;
@@ -122,13 +120,4 @@ async fn observe_actuator_sensor_value(
             value: measurement.measurement.value,
         })
         .await;
-}
-
-pub(super) fn timestamp_now() -> Timestamp {
-    let unix_millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or_default();
-
-    Timestamp::from_unix_millis(unix_millis)
 }

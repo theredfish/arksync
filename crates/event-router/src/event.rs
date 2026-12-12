@@ -5,19 +5,8 @@
 //! Generic event envelopes shared by event routers and transport adapters.
 
 use crate::EventId;
+use arksync_utils::time::Timestamp;
 use serde::{Deserialize, Serialize};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub struct Timestamp {
-    pub unix_millis: i64,
-}
-
-impl Timestamp {
-    pub fn from_unix_millis(unix_millis: i64) -> Self {
-        Self { unix_millis }
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -3,9 +3,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use crate::application::HubService;
-use arksync_event_router::Timestamp;
 use arksync_knot::domain::KnotEventSource;
 use arksync_sensor::serial_port::SerialPortMetadata;
+use arksync_utils::time::Timestamp;
 
 pub(super) fn handle_sensor_plugged(
     hub: &mut HubService,

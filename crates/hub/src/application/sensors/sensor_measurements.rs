@@ -5,7 +5,8 @@
 use crate::application::HubSensorError;
 use crate::domain::{SensorId, SensorMeasurement, SensorMeasurementPoint, SensorTimeSeries};
 use crate::infrastructure::store::sensor_measurements as sensor_measurement_store;
-use arksync_event_router::{EventId, Timestamp};
+use arksync_event_router::EventId;
+use arksync_utils::time::Timestamp;
 use sqlx::PgExecutor;
 
 pub async fn record_sensor_measurement(

@@ -6,7 +6,7 @@ license.workspace = true
 
 [features]
 default = []
-std = []
+std = ["arksync-utils/std"]
 knot-nostd-runtime = ["arksync-actuator"]
 knot-tokio-runtime = [
     "std",

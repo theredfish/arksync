@@ -163,8 +163,8 @@ version = "0.1.0"
 dependencies = [
  "arksync-actuator",
  "arksync-db",
- "arksync-event-router",
  "arksync-hub",
+ "arksync-utils",
  "chrono",
  "eyre",
  "log",
@@ -183,6 +183,7 @@ name = "arksync-actuator"
 version = "0.1.0"
 dependencies = [
  "arksync-event-router",
+ "arksync-utils",
  "gpiocdev",
  "log",
  "serde",
@@ -285,6 +286,7 @@ version = "0.1.0"
 dependencies = [
  "arksync-config",
  "arksync-event-router",
+ "arksync-utils",
  "postcard",
  "serde",
 ]
@@ -294,6 +296,7 @@ name = "arksync-sensor"
 version = "0.1.0"
 dependencies = [
  "arksync-event-router",
+ "arksync-utils",
  "chrono",
  "critical-section",
  "eyre",
@@ -342,6 +345,7 @@ dependencies = [
 name = "arksync-utils"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "uuid",
 ]
 

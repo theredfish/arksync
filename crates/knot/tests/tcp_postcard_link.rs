@@ -6,13 +6,14 @@
 
 use std::io;
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_knot::application::MessageLink;
 use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotConfig, KnotControlMessage, KnotEnvelope, KnotHello,
     KnotMessage, KnotPayload,
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor, ProtocolFrameError};
+use arksync_utils::time::Timestamp;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 

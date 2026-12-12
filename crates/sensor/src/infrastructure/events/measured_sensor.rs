@@ -4,7 +4,7 @@
 
 use crate::serial_port::SerialPortMetadata;
 use alloc::string::String;
-use arksync_event_router::Timestamp;
+use arksync_utils::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

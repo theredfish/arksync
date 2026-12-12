@@ -11,8 +11,9 @@ use {
     alloc::string::{String, ToString},
     arksync_actuator::application::protocol::{ActuatorConfig, ActuatorMessage, AddActuator},
     arksync_actuator::services::ActuatorService,
-    arksync_event_router::{EventPublisher, Timestamp},
+    arksync_event_router::EventPublisher,
     arksync_protocol::knot::{KnotConfig, KnotSensorBinding},
+    arksync_utils::time::Timestamp,
     arksync_utils::uuid::Uuid,
 };
 

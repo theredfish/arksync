@@ -3,9 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use std::collections::VecDeque;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use arksync_event_router::{EventHandler, EventId, EventRouter, Timestamp};
+use arksync_event_router::{EventHandler, EventId, EventRouter};
 use arksync_knot::application::{
     ConnectionState, KeepAliveConfig, KnotOutbox, MessageLink, PeerPresence, RetryPolicy,
     TokioMessageLink,
@@ -14,6 +13,7 @@ use arksync_knot::domain::KnotEventSource;
 use arksync_protocol::knot::{KnotAck, KnotControlMessage, KnotEnvelope, KnotMessage, KnotPayload};
 use arksync_protocol::ArkSyncActor;
 use arksync_sensor::infrastructure::events::SensorEvent;
+use arksync_utils::time::Timestamp;
 use eyre::Result;
 use sqlx::PgPool;
 use tokio::sync::{mpsc, watch};
@@ -248,7 +248,7 @@ impl HubKnotSession {
             );
             return None;
         }
-        let received_at = timestamp_now();
+        let received_at = Timestamp::now();
         let received_at_ms = started_at.elapsed().as_millis() as u64;
         let operation = tokio::time::timeout(
             DATABASE_OPERATION_TIMEOUT,
@@ -256,7 +256,7 @@ impl HubKnotSession {
                 &self.pool,
                 message,
                 EventId::new(),
-                timestamp_now(),
+                Timestamp::now(),
                 received_at,
                 &mut self.sensors,
             ),
@@ -346,13 +346,4 @@ fn update_connection(status: &watch::Sender<HubKnotSessionStatus>, presence: &Pe
         status.connection = next;
         true
     });
-}
-
-fn timestamp_now() -> Timestamp {
-    Timestamp::from_unix_millis(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_millis() as i64)
-            .unwrap_or_default(),
-    )
 }

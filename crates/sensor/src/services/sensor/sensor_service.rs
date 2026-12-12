@@ -7,10 +7,9 @@ use crate::infrastructure::events::{
     SensorEvent, SensorMeasurementRecorded, SensorProvisioned, SensorProvisioningConflict,
     SerialSensorPlugged,
 };
-use crate::sensor::Sensor;
-use crate::sensor::SensorConnection;
+use crate::sensor::{timestamp_now, Sensor, SensorConnection};
 use crate::services::sensor::{detect_unplugged_sensors, healthcheck};
-use arksync_event_router::{EventEnvelope, EventPublisher, Timestamp};
+use arksync_event_router::{EventEnvelope, EventPublisher};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
@@ -210,7 +209,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(&metadata.serial_number),
             (),
-            Timestamp::from_unix_millis(0),
+            timestamp_now(),
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata }),
         ));
     }
@@ -285,15 +284,6 @@ impl<'bus> SensorService<'bus> {
 
 fn event_id_from_counter(counter: u128) -> arksync_event_router::EventId {
     arksync_event_router::EventId::from_bytes(counter.to_be_bytes())
-}
-
-fn timestamp_now() -> Timestamp {
-    let unix_millis = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or_default();
-
-    Timestamp::from_unix_millis(unix_millis)
 }
 
 fn sensor_event_id(serial_number: &str) -> arksync_event_router::EventId {
@@ -388,6 +378,7 @@ mod tests {
             SensorEvent::SensorProvisioned(SensorProvisioned { device_uid, .. })
                 if device_uid.as_ref() == "A1B2C3D4E5F6G7H8"
         ));
+        assert_ne!(plugged_event.occurred_at.unix_millis, 0);
         assert!(matches!(
             plugged_event.payload,
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata })

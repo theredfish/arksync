@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventHandlerError, EventId, EventRouter, Timestamp};
+use arksync_event_router::{EventEnvelope, EventHandlerError, EventId, EventRouter};
 use arksync_hub::{
     HubSensorEventEnvelope, HubService, RegisterSensor, RemoveSensor, RenameSensor, SensorId,
     SensorRegistrationStatus,
@@ -10,6 +10,7 @@ use arksync_hub::{
 use arksync_knot::domain::{KnotEventSource, KnotHubId, KnotId};
 use arksync_sensor::infrastructure::events::{SensorEvent, SerialSensorPlugged};
 use arksync_sensor::serial_port::{SerialPortMetadata, DEFAULT_BAUD_RATE};
+use arksync_utils::time::Timestamp;
 
 fn timestamp(unix_millis: i64) -> Timestamp {
     Timestamp::from_unix_millis(unix_millis)

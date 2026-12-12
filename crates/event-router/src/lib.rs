@@ -26,6 +26,7 @@ pub use router::*;
 mod tests {
     use super::*;
     use alloc::string::{String, ToString};
+    use arksync_utils::time::Timestamp;
     use serde::{Deserialize, Serialize};
 
     fn timestamp(unix_millis: i64) -> Timestamp {

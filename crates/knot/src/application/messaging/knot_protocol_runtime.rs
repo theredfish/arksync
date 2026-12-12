@@ -3,12 +3,13 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::{collections::VecDeque, string::String, vec::Vec};
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotConfig, KnotConfigApplied, KnotConfigRejected,
     KnotControlMessage, KnotEnvelope, KnotHello, KnotMessage, KnotPayload, KnotRejectionReason,
 };
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::Timestamp;
 
 use crate::application::{
     ConnectionState, KeepAliveConfig, KnotOutbox, KnotOutboxError, PeerPresence, RetryPolicy,

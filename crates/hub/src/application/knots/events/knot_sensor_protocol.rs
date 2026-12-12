@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_knot::domain::{KnotEventSource, KnotHubId, KnotId};
 use arksync_protocol::knot::{
     KnotMeasurementUnit, KnotSensorConnection, KnotSensorDescriptor, KnotSensorKind,
@@ -14,6 +14,7 @@ use arksync_sensor::infrastructure::events::{
     SensorMeasurementRecorded, SensorProvisioned, SensorProvisioningConflict, SerialSensorPlugged,
 };
 use arksync_sensor::serial_port::SerialPortMetadata;
+use arksync_utils::time::Timestamp;
 use eyre::{eyre, Result, WrapErr};
 use sqlx::PgTransaction;
 

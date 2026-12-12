@@ -7,8 +7,9 @@ use sqlx::PgExecutor;
 use super::sensor_measurement_definitions::{measurement_unit_as_str, SensorMeasurementRecord};
 use crate::domain::{SensorId, SensorMeasurement};
 use crate::infrastructure::store::sensor_kind_as_str;
-use arksync_event_router::{EventId, Timestamp};
+use arksync_event_router::EventId;
 use arksync_knot::domain::KnotEventSource;
+use arksync_utils::time::Timestamp;
 use arksync_utils::uuid::Uuid;
 
 #[arksync_macros::error]

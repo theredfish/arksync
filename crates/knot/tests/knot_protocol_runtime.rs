@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_knot::application::{
     ConnectionState, KeepAliveConfig, KnotOutboxError, KnotProtocolRuntime,
     KnotProtocolRuntimeError, RetryPolicy,
@@ -12,6 +12,7 @@ use arksync_protocol::knot::{
     KnotPayload, KnotRejectionReason,
 };
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::Timestamp;
 
 fn timestamp(unix_millis: i64) -> Timestamp {
     Timestamp::from_unix_millis(unix_millis)

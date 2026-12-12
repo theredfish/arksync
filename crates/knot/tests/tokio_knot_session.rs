@@ -4,7 +4,7 @@
 
 #![cfg(feature = "knot-tokio-runtime")]
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_knot::application::{
     local_tokio_message_link, ConnectionState, KeepAliveConfig, KnotPublishError, MessageLink,
     RetryPolicy, TokioKnotRuntimeConfig, TokioKnotSession,
@@ -14,6 +14,7 @@ use arksync_protocol::knot::{
     KnotPayload, KnotSensorMeasurementBatch, KnotSensorMessage,
 };
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::Timestamp;
 use tokio::task::JoinSet;
 use tokio::time::{timeout, Duration};
 use tokio_util::sync::CancellationToken;

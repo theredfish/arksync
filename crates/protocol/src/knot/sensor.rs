@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::{string::String, vec::Vec};
-use arksync_event_router::Timestamp;
+use arksync_utils::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// Sensor messages emitted by a Knot toward its Hub.

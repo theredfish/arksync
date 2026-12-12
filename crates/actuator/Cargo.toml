@@ -15,6 +15,7 @@ linux-gpio = ["dep:gpiocdev"]
 
 [dependencies]
 arksync-event-router.workspace = true
+arksync-utils.workspace = true
 gpiocdev = { workspace = true, optional = true }
 log.workspace = true
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }

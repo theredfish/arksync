@@ -2,12 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_protocol::knot::{
     KnotAck, KnotControlMessage, KnotEnvelope, KnotMessage, KnotPayload, KnotRejectionReason,
     KnotSensorMessage,
 };
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::Timestamp;
 use eyre::{Result, WrapErr};
 use sqlx::PgPool;
 

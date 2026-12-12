@@ -2,14 +2,15 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventHandler, EventId, EventRouter, Timestamp};
+use arksync_event_router::{EventHandler, EventId, EventRouter};
 use arksync_protocol::knot::{KnotConfig, KnotEnvelope, KnotMessage, KnotPayload};
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::Timestamp;
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
-use super::runtime::{timestamp_now, TokioKnotRuntimeConfig};
+use super::runtime::TokioKnotRuntimeConfig;
 use super::TokioMessageLink;
 use crate::application::{
     ConnectionState, KnotProtocolRuntime, KnotProtocolRuntimeError, MessageLink,
@@ -70,7 +71,7 @@ impl KnotSessionHandle {
             return Err(KnotPublishError::Unsupported(message));
         };
         sender
-            .send((timestamp_now(), message))
+            .send((Timestamp::now(), message))
             .await
             .map_err(|mpsc::error::SendError((_, message))| KnotPublishError::Closed(message))
     }
@@ -173,7 +174,7 @@ impl TokioKnotSession {
         shutdown: CancellationToken,
     ) -> Result<(), KnotProtocolRuntimeError> {
         let started_at = Instant::now();
-        self.runtime.start(EventId::new(), timestamp_now(), 0)?;
+        self.runtime.start(EventId::new(), Timestamp::now(), 0)?;
         let mut tick = tokio::time::interval(self.tick_interval);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
@@ -197,7 +198,7 @@ impl TokioKnotSession {
                 incoming = self.link.receive() => {
                     let Ok(Some(message)) = incoming else { return Ok(()); };
                     let now_ms = started_at.elapsed().as_millis() as u64;
-                    match self.runtime.receive(&message, EventId::new(), timestamp_now(), now_ms) {
+                    match self.runtime.receive(&message, EventId::new(), Timestamp::now(), now_ms) {
                         Ok(()) => {
                             let report = self.events.publish(&message);
                             if report.rejected > 0 {
@@ -214,7 +215,7 @@ impl TokioKnotSession {
                     self.runtime.publish(message, EventId::new(), occurred_at, started_at.elapsed().as_millis() as u64)?;
                 }
                 _ = tick.tick() => {
-                    self.runtime.tick(EventId::new(), timestamp_now(), started_at.elapsed().as_millis() as u64)?;
+                    self.runtime.tick(EventId::new(), Timestamp::now(), started_at.elapsed().as_millis() as u64)?;
                 }
             }
         }

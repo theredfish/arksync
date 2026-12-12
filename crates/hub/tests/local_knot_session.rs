@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventHandlerError, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventHandlerError, EventId};
 use arksync_hub::infrastructure::store::knot as knot_store;
 use arksync_hub::KnotConfigStatus;
 use arksync_hub::{
@@ -17,6 +17,7 @@ use arksync_protocol::knot::{
     KnotPayload,
 };
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::Timestamp;
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use tokio::time::{timeout, Duration};

@@ -4,10 +4,11 @@
 
 use arksync_event_router::{
     EventEnvelope, EventHandler, EventHandlerError, EventId, EventRouter, PostcardDecode,
-    PostcardEncode, Timestamp,
+    PostcardEncode,
 };
 use arksync_sensor::infrastructure::events::{SensorEvent, SerialSensorPlugged};
 use arksync_sensor::serial_port::{SerialPortMetadata, DEFAULT_BAUD_RATE};
+use arksync_utils::time::Timestamp;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::{Channel, Sender};
 use serde::{Deserialize, Serialize};

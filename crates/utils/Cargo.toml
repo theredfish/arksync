@@ -10,6 +10,7 @@ std = ["uuid/std"]
 uuid-v4 = ["std", "uuid/v4"]
 
 [dependencies]
+serde.workspace = true
 uuid = { version = "1", default-features = false }
 
 [lints]

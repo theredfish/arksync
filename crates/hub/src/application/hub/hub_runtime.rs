@@ -2,9 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use arksync_event_router::{EventEnvelope, EventHandlerError, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventHandlerError, EventId};
 use arksync_knot::application::{
     local_tokio_message_link, KeepAliveConfig, RetryPolicy, TokioKnotRuntime,
     TokioKnotRuntimeConfig,
@@ -14,6 +12,7 @@ use arksync_protocol::knot::{
 };
 use arksync_protocol::ArkSyncActor;
 use arksync_sensor::infrastructure::events::SensorEvent;
+use arksync_utils::time::Timestamp;
 use eyre::{eyre, Result, WrapErr};
 use tokio_util::sync::CancellationToken;
 
@@ -77,7 +76,7 @@ impl HubRuntime {
         loop {
             tokio::select! {
                 Some(event) = sensor_event_rx.recv() => {
-                    let received_at = timestamp_now();
+                    let received_at = Timestamp::now();
                     maybe_configure_local_demo_actuator(pool, &event, &session_handle, &mut local_demo_configured).await?;
                     hub.handle_sensor_event(event, received_at)
                         .map_err(|error| eyre!("Hub rejected projected sensor event: {error:?}"))?;
@@ -150,7 +149,7 @@ async fn maybe_configure_local_demo_actuator(
         ArkSyncActor::Hub {
             hub_id: *CONFIG.local_hub_id.as_bytes(),
         },
-        timestamp_now(),
+        Timestamp::now(),
         KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Configure(config))),
     );
     session
@@ -169,13 +168,4 @@ fn local_knot_capabilities() -> KnotCapabilities {
         i2c: false,
         atlas_scientific_ezo: true,
     }
-}
-
-fn timestamp_now() -> Timestamp {
-    let unix_millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or_default();
-
-    Timestamp::from_unix_millis(unix_millis)
 }

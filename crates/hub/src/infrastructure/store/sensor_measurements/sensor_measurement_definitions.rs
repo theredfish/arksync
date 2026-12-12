@@ -4,9 +4,9 @@
 
 use crate::domain::SensorMeasurement;
 use crate::infrastructure::store::sensor_kind_from_str;
-use arksync_event_router::Timestamp;
 use arksync_knot::domain::KnotEventSource;
 use arksync_sensor::infrastructure::events::MeasurementUnit;
+use arksync_utils::time::Timestamp;
 use arksync_utils::uuid::Uuid;
 use sqlx::FromRow;
 

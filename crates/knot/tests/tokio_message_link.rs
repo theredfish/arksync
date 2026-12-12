@@ -4,7 +4,7 @@
 
 #![cfg(feature = "knot-tokio-runtime")]
 
-use arksync_event_router::{EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId};
 use arksync_knot::application::{
     local_tokio_message_link, KnotProtocolRuntime, MessageLink, RetryPolicy,
 };
@@ -13,6 +13,7 @@ use arksync_protocol::knot::{
     KnotPayload,
 };
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::Timestamp;
 
 fn timestamp(unix_millis: i64) -> Timestamp {
     Timestamp::from_unix_millis(unix_millis)
