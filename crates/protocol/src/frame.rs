@@ -42,15 +42,14 @@ pub fn encode_frame<'b, Message>(
 where
     Message: Serialize,
 {
-    let config = CONFIG.load();
-    let header_len = config.frame_header_len();
+    let header_len = CONFIG.frame_header_len();
 
     if buffer.len() < header_len {
         return Err(ProtocolFrameError::BufferTooSmall);
     }
 
-    buffer[..config.frame_magic.len()].copy_from_slice(&config.frame_magic);
-    buffer[config.frame_magic.len()] = config.protocol_version;
+    buffer[..CONFIG.frame_magic.len()].copy_from_slice(&CONFIG.frame_magic);
+    buffer[CONFIG.frame_magic.len()] = CONFIG.protocol_version;
     let payload = postcard::to_slice(envelope, &mut buffer[header_len..])?;
     let frame_len = header_len + payload.len();
 
@@ -66,18 +65,17 @@ pub fn decode_frame<'f, Message>(
 where
     Message: Deserialize<'f>,
 {
-    let config = CONFIG.load();
-    let header_len = config.frame_header_len();
+    let header_len = CONFIG.frame_header_len();
 
     if frame.len() < header_len {
         return Err(ProtocolFrameError::BufferTooSmall);
     }
-    if frame[..config.frame_magic.len()] != config.frame_magic {
+    if frame[..CONFIG.frame_magic.len()] != CONFIG.frame_magic {
         return Err(ProtocolFrameError::InvalidFrameMagic);
     }
 
-    let version = frame[config.frame_magic.len()];
-    if !config.supports_version(version) {
+    let version = frame[CONFIG.frame_magic.len()];
+    if !CONFIG.supports_version(version) {
         return Err(ProtocolFrameError::UnsupportedVersion(version));
     }
 

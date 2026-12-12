@@ -2,13 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_config::ConfigHandler;
-
-const FRAME_MAGIC: [u8; 3] = *b"ARK";
 const PROTOCOL_VERSION: u8 = 1;
-const SUPPORTED_VERSIONS: &[u8] = &[PROTOCOL_VERSION];
 
-pub static CONFIG: ConfigHandler<Config> = ConfigHandler::new(mpl);
+pub const CONFIG: Config = Config {
+    frame_magic: *b"ARK",
+    protocol_version: PROTOCOL_VERSION,
+    supported_versions: &[PROTOCOL_VERSION],
+};
 
 /// Wire-format configuration used by the ArkSync protocol codec.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,10 +31,8 @@ impl Config {
     }
 }
 
-fn mpl() -> Config {
-    Config {
-        frame_magic: FRAME_MAGIC,
-        protocol_version: PROTOCOL_VERSION,
-        supported_versions: SUPPORTED_VERSIONS,
+impl Default for Config {
+    fn default() -> Self {
+        CONFIG
     }
 }

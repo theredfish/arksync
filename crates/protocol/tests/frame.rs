@@ -7,7 +7,9 @@ use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotControlMessage, KnotEnvelope, KnotHello, KnotMessage,
     KnotPayload,
 };
-use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor, ProtocolFrameError, CONFIG};
+use arksync_protocol::{
+    decode_frame, encode_frame, ArkSyncActor, Config, ProtocolFrameError, CONFIG,
+};
 use arksync_utils::time::Timestamp;
 
 fn hello_envelope() -> KnotEnvelope {
@@ -34,13 +36,12 @@ fn hello_envelope() -> KnotEnvelope {
 fn frame_round_trips_a_hello_message() {
     let envelope = hello_envelope();
     let mut buffer = [0; 256];
-    let config = CONFIG.load();
 
     let frame = encode_frame(&envelope, &mut buffer).unwrap();
     let decoded: KnotEnvelope = decode_frame(frame).unwrap();
 
-    assert_eq!(&frame[..config.frame_magic.len()], config.frame_magic);
-    assert_eq!(frame[config.frame_magic.len()], config.protocol_version);
+    assert_eq!(&frame[..CONFIG.frame_magic.len()], CONFIG.frame_magic);
+    assert_eq!(frame[CONFIG.frame_magic.len()], CONFIG.protocol_version);
     assert_eq!(decoded, envelope);
 }
 
@@ -85,12 +86,11 @@ fn hello_frame_has_a_stable_v1_representation() {
 fn frame_rejects_invalid_magic_and_version() {
     let envelope = hello_envelope();
     let mut buffer = [0; 256];
-    let config = CONFIG.load();
     let frame = encode_frame(&envelope, &mut buffer).unwrap();
     let mut invalid_magic = frame.to_vec();
     invalid_magic[0] = b'X';
     let mut invalid_version = frame.to_vec();
-    invalid_version[config.frame_magic.len()] = config.protocol_version + 1;
+    invalid_version[CONFIG.frame_magic.len()] = CONFIG.protocol_version + 1;
 
     assert_eq!(
         decode_frame::<KnotMessage>(&invalid_magic),
@@ -99,7 +99,7 @@ fn frame_rejects_invalid_magic_and_version() {
     assert_eq!(
         decode_frame::<KnotMessage>(&invalid_version),
         Err(ProtocolFrameError::UnsupportedVersion(
-            config.protocol_version + 1
+            CONFIG.protocol_version + 1
         ))
     );
 }
@@ -107,8 +107,7 @@ fn frame_rejects_invalid_magic_and_version() {
 #[test]
 fn frame_rejects_a_short_buffer() {
     let envelope = hello_envelope();
-    let config = CONFIG.load();
-    let header_len = config.frame_header_len();
+    let header_len = CONFIG.frame_header_len();
     let mut buffer = [0; 16];
 
     let result = encode_frame(&envelope, &mut buffer[..header_len]);
@@ -122,12 +121,12 @@ fn frame_rejects_a_short_buffer() {
 
 #[test]
 fn protocol_config_defines_the_frame_format() {
-    let config = CONFIG.load();
+    assert_eq!(Config::default(), CONFIG);
 
-    assert_eq!(config.frame_magic, *b"ARK");
-    assert_eq!(config.protocol_version, 1);
-    assert_eq!(config.supported_versions, &[1]);
-    assert!(config.supports_version(config.protocol_version));
+    assert_eq!(CONFIG.frame_magic, *b"ARK");
+    assert_eq!(CONFIG.protocol_version, 1);
+    assert_eq!(CONFIG.supported_versions, &[1]);
+    assert!(CONFIG.supports_version(CONFIG.protocol_version));
 }
 
 #[test]

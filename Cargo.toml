@@ -2,7 +2,6 @@
 members = [
     "crates/actuator",
     "crates/cli",
-    "crates/config",
     "crates/db",
     "crates/event-router",
     "crates/hub",
@@ -26,7 +25,6 @@ license = "MPL-2.0"
 [workspace.dependencies]
 arksync-actuator = { path = "crates/actuator" }
 arksync-cli = { path = "crates/cli" }
-arksync-config = { path = "crates/config" }
 arksync-db = { path = "crates/db" }
 arksync-event-router = { path = "crates/event-router" }
 arksync-hub = { path = "crates/hub" }

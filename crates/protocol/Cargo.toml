@@ -10,7 +10,6 @@ default = []
 [dependencies]
 arksync-event-router.workspace = true
 arksync-utils.workspace = true
-arksync-config.workspace = true
 postcard = { version = "1", default-features = false }
 serde = { workspace = true, features = ["alloc"] }
 
