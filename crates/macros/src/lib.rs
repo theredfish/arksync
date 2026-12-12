@@ -8,7 +8,8 @@ mod error_macro;
 mod test_macro;
 mod uuid_v4_macro;
 
-/// Derives `Debug` and `From` for an error type and uses its debug format for `Display`.
+/// Derives `Debug` and `From` for an error type. `Display` uses the debug format by default.
+/// Pass a string literal to use a fixed message for `Display` while keeping the derived `Debug`.
 ///
 /// The consuming crate must enable the `from` feature of `derive_more`.
 /// Use `#[from(skip)]` on a variant with a custom conversion.

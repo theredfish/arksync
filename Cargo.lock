@@ -203,6 +203,10 @@ dependencies = [
 [[package]]
 name = "arksync-config"
 version = "0.1.0"
+dependencies = [
+ "arksync-macros",
+ "derive_more 2.1.1",
+]
 
 [[package]]
 name = "arksync-db"

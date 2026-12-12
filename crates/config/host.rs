@@ -3,18 +3,11 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use crate::Environment;
-use std::{env, ffi::OsStr, fmt, sync::LazyLock};
+use std::{env, ffi::OsStr, sync::LazyLock};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[arksync_macros::error("ARKSYNC_ENV must be unset or set to 'development'")]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct InvalidEnvironment;
-
-impl fmt::Display for InvalidEnvironment {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("ARKSYNC_ENV must be unset or set to 'development'")
-    }
-}
-
-impl std::error::Error for InvalidEnvironment {}
 
 impl Environment {
     /// Resolve ARKSYNC_ENV once per process, independently of the Cargo build profile.

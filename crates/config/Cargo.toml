@@ -6,7 +6,11 @@ license.workspace = true
 
 [features]
 default = []
-std = []
+std = ["dep:arksync-macros", "dep:derive_more"]
+
+[dependencies]
+arksync-macros = { workspace = true, optional = true }
+derive_more = { workspace = true, features = ["from"], optional = true }
 
 [lib]
 path = "mod.rs"

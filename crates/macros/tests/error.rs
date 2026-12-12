@@ -21,3 +21,12 @@ fn error_uses_debug_format_and_converts_from_its_payload() {
     assert_eq!(format!("{error}"), "Value(42)");
     assert_eq!(format!("{error}"), format!("{error:?}"));
 }
+
+#[arksync_macros::error("Invalid setting")]
+struct InvalidSetting;
+
+#[test]
+fn fixed_message_only_changes_display() {
+    assert_eq!(format!("{InvalidSetting}"), "Invalid setting");
+    assert_eq!(format!("{InvalidSetting:?}"), "InvalidSetting");
+}
