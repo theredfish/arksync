@@ -53,23 +53,12 @@ where
     }
 }
 
-pub struct EventSubscription<Payload, Source = ()> {
+struct EventSubscription<Payload, Source> {
     filter: Box<dyn EventFilter<Payload, Source> + Send>,
     handler: Box<dyn EventHandler<Payload, Source> + Send>,
 }
 
 impl<Payload, Source> EventSubscription<Payload, Source> {
-    pub fn new<Filter, Handler>(filter: Filter, handler: Handler) -> Self
-    where
-        Filter: EventFilter<Payload, Source> + Send + 'static,
-        Handler: EventHandler<Payload, Source> + Send + 'static,
-    {
-        Self {
-            filter: Box::new(filter),
-            handler: Box::new(handler),
-        }
-    }
-
     fn matches(&self, event: &EventEnvelope<Payload, Source>) -> bool {
         self.filter.matches(event)
     }
@@ -97,10 +86,6 @@ impl<Payload, Source> EventRouter<Payload, Source> {
         }
     }
 
-    pub fn add_subscription(&mut self, subscription: EventSubscription<Payload, Source>) {
-        self.subscriptions.push(subscription);
-    }
-
     pub fn subscribe<Handler>(&mut self, handler: Handler)
     where
         Handler: EventHandler<Payload, Source> + Send + 'static,
@@ -113,7 +98,10 @@ impl<Payload, Source> EventRouter<Payload, Source> {
         Filter: EventFilter<Payload, Source> + Send + 'static,
         Handler: EventHandler<Payload, Source> + Send + 'static,
     {
-        self.add_subscription(EventSubscription::new(filter, handler));
+        self.subscriptions.push(EventSubscription {
+            filter: Box::new(filter),
+            handler: Box::new(handler),
+        });
     }
 
     pub fn publisher(&mut self) -> EventPublisher<'_, Payload, Source> {
