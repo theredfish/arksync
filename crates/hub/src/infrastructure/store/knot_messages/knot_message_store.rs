@@ -7,7 +7,11 @@ use arksync_protocol::knot::{KnotEnvelope, KnotMessage};
 use arksync_protocol::ArkSyncActor;
 use sqlx::{PgExecutor, PgTransaction};
 
-use crate::infrastructure::store::KnotMessageStoreError;
+#[arksync_macros::error]
+pub enum KnotMessageStoreError {
+    Database(sqlx::Error),
+    Serialization(serde_json::Error),
+}
 
 #[derive(sqlx::Type)]
 #[sqlx(type_name = "knot_message_kind", rename_all = "snake_case")]
