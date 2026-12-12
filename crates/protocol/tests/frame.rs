@@ -120,13 +120,13 @@ fn frame_rejects_a_short_buffer() {
 }
 
 #[test]
-fn protocol_config_defines_the_frame_format() {
-    assert_eq!(Config::default(), CONFIG);
+fn v1_config_defines_the_frame_format() {
+    let config = Config::v1();
 
-    assert_eq!(CONFIG.frame_magic, *b"ARK");
-    assert_eq!(CONFIG.protocol_version, 1);
-    assert_eq!(CONFIG.supported_versions, &[1]);
-    assert!(CONFIG.supports_version(CONFIG.protocol_version));
+    assert_eq!(config.frame_magic, *b"ARK");
+    assert_eq!(config.protocol_version, 1);
+    assert_eq!(config.supported_versions, &[1]);
+    assert!(config.supports_version(config.protocol_version));
 }
 
 #[test]
