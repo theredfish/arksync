@@ -7,9 +7,10 @@ use crate::infrastructure::events::{
     SensorEvent, SensorMeasurementRecorded, SensorProvisioned, SensorProvisioningConflict,
     SerialSensorPlugged,
 };
-use crate::sensor::{timestamp_now, Sensor, SensorConnection};
+use crate::sensor::{Sensor, SensorConnection};
 use crate::services::sensor::{detect_unplugged_sensors, healthcheck};
 use arksync_event_router::{EventEnvelope, EventPublisher};
+use arksync_utils::time::Timestamp;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
@@ -209,7 +210,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(&metadata.serial_number),
             (),
-            timestamp_now(),
+            Timestamp::now(),
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata }),
         ));
     }
@@ -231,7 +232,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(device_uid.as_ref()),
             (),
-            timestamp_now(),
+            Timestamp::now(),
             SensorEvent::SensorProvisioned(SensorProvisioned {
                 device_uid,
                 sensor: measured_sensor,
@@ -253,7 +254,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             event_id_from_counter(self.event_counter),
             (),
-            timestamp_now(),
+            Timestamp::now(),
             SensorEvent::SensorProvisioningConflict(SensorProvisioningConflict {
                 reason,
                 sensor: measured_sensor,
