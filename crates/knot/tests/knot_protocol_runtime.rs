@@ -12,10 +12,10 @@ use arksync_protocol::knot::{
     KnotPayload, KnotRejectionReason,
 };
 use arksync_protocol::ArkSyncActor;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 
-fn timestamp(unix_millis: i64) -> Timestamp {
-    Timestamp::from_unix_millis(unix_millis)
+fn timestamp(unix_millis: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(unix_millis).unwrap()
 }
 
 fn runtime(policy: RetryPolicy) -> KnotProtocolRuntime {

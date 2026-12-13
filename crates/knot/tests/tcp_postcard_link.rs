@@ -13,7 +13,7 @@ use arksync_protocol::knot::{
     KnotMessage, KnotPayload,
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor, ProtocolFrameError};
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
@@ -81,8 +81,8 @@ impl MessageLink<KnotEnvelope> for TcpPostcardLink {
     }
 }
 
-fn timestamp(unix_millis: i64) -> Timestamp {
-    Timestamp::from_unix_millis(unix_millis)
+fn timestamp(unix_millis: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(unix_millis).unwrap()
 }
 
 fn hello(event_id: EventId) -> KnotEnvelope {

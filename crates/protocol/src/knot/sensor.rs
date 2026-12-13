@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::{string::String, vec::Vec};
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Sensor messages emitted by a Knot toward its Hub.
@@ -44,8 +44,9 @@ pub struct KnotSensorMeasurement {
     pub sensor: KnotSensorDescriptor,
     pub value: f64,
     pub unit: KnotMeasurementUnit,
-    /// Acquisition time from the Knot clock, in Unix milliseconds (UTC).
-    pub measured_at: Timestamp,
+    /// Acquisition time from the Knot clock.
+    #[serde(with = "chrono::serde::ts_milliseconds")]
+    pub measured_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

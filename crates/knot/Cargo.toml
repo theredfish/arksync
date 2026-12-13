@@ -13,6 +13,7 @@ knot-tokio-runtime = [
     "uuid-v4",
     "knot-nostd-runtime",
     "arksync-sensor",
+    "chrono/now",
     "log",
     "tokio/macros",
     "tokio/rt",
@@ -29,6 +30,7 @@ arksync-protocol.workspace = true
 arksync-macros.workspace = true
 arksync-sensor = { workspace = true, optional = true }
 arksync-utils.workspace = true
+chrono.workspace = true
 log = { workspace = true, optional = true }
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
 tokio = { workspace = true, optional = true }

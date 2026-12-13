@@ -26,11 +26,11 @@ pub use router::*;
 mod tests {
     use super::*;
     use alloc::string::{String, ToString};
-    use arksync_utils::time::Timestamp;
+    use chrono::{DateTime, Utc};
     use serde::{Deserialize, Serialize};
 
-    fn timestamp(unix_millis: i64) -> Timestamp {
-        Timestamp::from_unix_millis(unix_millis)
+    fn timestamp(unix_millis: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp_millis(unix_millis).unwrap()
     }
 
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,11 +41,11 @@ mod tests {
     }
 
     #[test]
-    fn postcard_round_trips_event_envelope() {
+    fn postcard_round_trips_event_envelope_at_millisecond_precision() {
         let event = EventEnvelope::new_with_id(
             EventId::from_bytes([1; 16]),
             "knot:test".to_string(),
-            timestamp(1_779_840_000_000),
+            DateTime::from_timestamp_micros(1_779_840_000_123_456).unwrap(),
             TestEvent::Observed {
                 label: "rtd".to_string(),
             },
@@ -56,6 +56,7 @@ mod tests {
         let decoded: EventEnvelope<TestEvent, String> =
             EventEnvelope::decode_postcard(encoded).unwrap();
 
+        assert_eq!(event.occurred_at, timestamp(1_779_840_000_123));
         assert_eq!(decoded, event);
     }
 

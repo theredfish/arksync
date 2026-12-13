@@ -2,8 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_utils::time::Timestamp;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SubsecRound, Utc};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -112,7 +111,7 @@ pub trait Sensor: Send + Sync + 'static {
                 // the state of the sensor to Degraded then Unresponsive.
                 match self.read_measurement() {
                     Ok(value) => {
-                        let measured_at = Timestamp::now();
+                        let measured_at = Utc::now().trunc_subsecs(3);
                         self.record_measurement(value);
                         println!("Sensor reading: {value:.3}");
                         if let Some(measurement_tx) = &measurement_tx {

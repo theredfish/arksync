@@ -14,7 +14,7 @@ use arksync_sensor::infrastructure::events::{
     SensorMeasurementRecorded, SensorProvisioned, SensorProvisioningConflict, SerialSensorPlugged,
 };
 use arksync_sensor::serial_port::SerialPortMetadata;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use eyre::{eyre, Result, WrapErr};
 use sqlx::PgTransaction;
 
@@ -30,8 +30,8 @@ pub(super) async fn handle_knot_sensor_protocol(
     event_id: EventId,
     hardware_uid: &str,
     message: &KnotSensorMessage,
-    occurred_at: Timestamp,
-    received_at: Timestamp,
+    occurred_at: DateTime<Utc>,
+    received_at: DateTime<Utc>,
     sensor_registry: &SensorRegistry,
 ) -> Result<SensorProtocolEffects> {
     let knot = knot_store::station_knot_by_hardware_uid(&mut **txn, hardware_uid)

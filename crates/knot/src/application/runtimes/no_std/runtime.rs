@@ -13,8 +13,8 @@ use {
     arksync_actuator::services::ActuatorService,
     arksync_event_router::EventPublisher,
     arksync_protocol::knot::{KnotConfig, KnotSensorBinding},
-    arksync_utils::time::Timestamp,
     arksync_utils::uuid::Uuid,
+    chrono::{DateTime, Utc},
 };
 
 /// Errors returned by the platform-agnostic Knot runtime command handler.
@@ -91,7 +91,7 @@ impl<'bus> KnotRuntime<'bus> {
         &mut self,
         sensor_id: String,
         value: f64,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
     ) {
         self.actuator_service
             .observe_sensor_value(sensor_id, value, occurred_at);
@@ -107,7 +107,7 @@ impl<'bus> KnotRuntime<'bus> {
         &mut self,
         device_uid: &str,
         value: f64,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
     ) {
         let Some(binding) = self
             .sensor_bindings
@@ -168,7 +168,7 @@ impl<'bus> KnotRuntime<'bus> {
     pub fn apply_actuator_config(
         &mut self,
         config: KnotConfig,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
     ) -> Result<(), KnotRuntimeError> {
         if self.knot_id.is_some_and(|id| id != config.knot_id) {
             return Err(KnotRuntimeError::KnotIdMismatch);

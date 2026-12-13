@@ -9,8 +9,8 @@ use crate::domain::{SensorId, SensorMeasurement};
 use crate::infrastructure::store::sensor_kind_as_str;
 use arksync_event_router::EventId;
 use arksync_knot::domain::KnotEventSource;
-use arksync_utils::time::Timestamp;
 use arksync_utils::uuid::Uuid;
+use chrono::{DateTime, Utc};
 
 #[arksync_macros::error]
 pub enum SensorMeasurementStoreError {
@@ -44,8 +44,8 @@ pub async fn insert_sensor_measurement(
             $5::sensor_kind,
             $6,
             $7,
-            to_timestamp($8::double precision / 1000.0),
-            to_timestamp($9::double precision / 1000.0)
+            $8,
+            $9
         )
         "#,
     )
@@ -56,8 +56,8 @@ pub async fn insert_sensor_measurement(
     .bind(sensor_kind_as_str(measurement.kind))
     .bind(measurement_unit_as_str(measurement.unit))
     .bind(measurement.value)
-    .bind(measurement.measured_at.unix_millis)
-    .bind(measurement.received_at.unix_millis)
+    .bind(measurement.measured_at)
+    .bind(measurement.received_at)
     .execute(executor)
     .await?;
 
@@ -67,7 +67,7 @@ pub async fn insert_sensor_measurement(
 pub async fn list_sensor_measurements_since(
     executor: impl PgExecutor<'_>,
     sensor_id: SensorId,
-    since: Timestamp,
+    since: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<SensorMeasurement>, SensorMeasurementStoreError> {
     let measurements = sqlx::query_as::<_, SensorMeasurementRecord>(
@@ -81,19 +81,19 @@ pub async fn list_sensor_measurements_since(
                 sensor_kind::text as sensor_kind,
                 unit,
                 value,
-                (extract(epoch from measured_at) * 1000)::bigint as measured_at_unix_millis,
-                (extract(epoch from received_at) * 1000)::bigint as received_at_unix_millis
+                measured_at,
+                received_at
             from sensor_measurements
             where sensor_id = $1
-                and measured_at >= to_timestamp($2::double precision / 1000.0)
+                and measured_at >= $2
             order by measured_at desc
             limit $3
         ) recent_measurements
-        order by measured_at_unix_millis asc
+        order by measured_at asc
         "#,
     )
     .bind(sensor_id.uuid_v4())
-    .bind(since.unix_millis)
+    .bind(since)
     .bind(limit)
     .fetch_all(executor)
     .await?;
@@ -133,8 +133,8 @@ pub async fn latest_sensor_measurement(
             sensor_kind::text as sensor_kind,
             unit,
             value,
-            (extract(epoch from measured_at) * 1000)::bigint as measured_at_unix_millis,
-            (extract(epoch from received_at) * 1000)::bigint as received_at_unix_millis
+            measured_at,
+            received_at
         from sensor_measurements
         order by measured_at desc
         limit 1

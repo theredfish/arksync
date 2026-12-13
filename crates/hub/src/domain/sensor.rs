@@ -9,7 +9,7 @@ use arksync_sensor::infrastructure::events::{
     MeasurementUnit, SensorConnectionMetadata, SensorKind,
 };
 use arksync_sensor::serial_port::SerialPortMetadata;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -29,7 +29,7 @@ pub struct RegisteredSensor {
     pub id: SensorId,
     pub display_name: String,
     pub metadata: SerialPortMetadata,
-    pub registered_at: Timestamp,
+    pub registered_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,9 +37,9 @@ pub struct RegisteredSensor {
 pub struct ObservedSerialSensor {
     pub source: KnotEventSource,
     pub metadata: SerialPortMetadata,
-    pub first_observed_at: Timestamp,
-    pub last_observed_at: Timestamp,
-    pub last_received_at: Timestamp,
+    pub first_observed_at: DateTime<Utc>,
+    pub last_observed_at: DateTime<Utc>,
+    pub last_received_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,9 +49,9 @@ pub struct SensorOverview {
     pub display_name: String,
     pub metadata: SerialPortMetadata,
     pub status: SensorRegistrationStatus,
-    pub first_observed_at: Option<Timestamp>,
-    pub last_observed_at: Option<Timestamp>,
-    pub last_received_at: Option<Timestamp>,
+    pub first_observed_at: Option<DateTime<Utc>>,
+    pub last_observed_at: Option<DateTime<Utc>>,
+    pub last_received_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -88,14 +88,14 @@ pub struct SensorMeasurement {
     pub kind: SensorKind,
     pub value: f64,
     pub unit: MeasurementUnit,
-    pub measured_at: Timestamp,
-    pub received_at: Timestamp,
+    pub measured_at: DateTime<Utc>,
+    pub received_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct SensorMeasurementPoint {
-    pub measured_at: Timestamp,
+    pub measured_at: DateTime<Utc>,
     pub value: f64,
     pub unit: MeasurementUnit,
 }
@@ -104,8 +104,8 @@ pub struct SensorMeasurementPoint {
 #[serde(rename_all = "snake_case")]
 pub struct SensorTimeSeries {
     pub sensor_id: SensorId,
-    pub window_start: Timestamp,
-    pub window_end: Timestamp,
+    pub window_start: DateTime<Utc>,
+    pub window_end: DateTime<Utc>,
     pub points: Vec<SensorMeasurementPoint>,
 }
 

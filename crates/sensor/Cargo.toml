@@ -14,8 +14,7 @@ std = ["critical-section/std", "rand/os_rng"]
 
 [dependencies]
 arksync-event-router.workspace = true
-arksync-utils = { workspace = true, features = ["std"] }
-chrono.workspace = true
+chrono = { workspace = true, features = ["now"] }
 critical-section = { version = "1", default-features = false }
 eyre.workspace = true
 log.workspace = true

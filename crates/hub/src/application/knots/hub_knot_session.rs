@@ -13,7 +13,7 @@ use arksync_knot::domain::KnotEventSource;
 use arksync_protocol::knot::{KnotAck, KnotControlMessage, KnotEnvelope, KnotMessage, KnotPayload};
 use arksync_protocol::ArkSyncActor;
 use arksync_sensor::infrastructure::events::SensorEvent;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use eyre::Result;
 use sqlx::PgPool;
 use tokio::sync::{mpsc, watch};
@@ -33,7 +33,7 @@ pub struct HubKnotSessionStatus {
     pub connection: ConnectionState,
     pub hardware_uid: Option<String>,
     pub knot_id: Option<[u8; 16]>,
-    pub last_received_at: Option<Timestamp>,
+    pub last_received_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Clone)]
@@ -248,7 +248,7 @@ impl HubKnotSession {
             );
             return None;
         }
-        let received_at = Timestamp::now();
+        let received_at = Utc::now();
         let received_at_ms = started_at.elapsed().as_millis() as u64;
         let operation = tokio::time::timeout(
             DATABASE_OPERATION_TIMEOUT,
@@ -256,7 +256,7 @@ impl HubKnotSession {
                 &self.pool,
                 message,
                 EventId::new(),
-                Timestamp::now(),
+                Utc::now(),
                 received_at,
                 &mut self.sensors,
             ),

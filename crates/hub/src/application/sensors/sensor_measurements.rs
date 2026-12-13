@@ -6,7 +6,7 @@ use crate::application::HubSensorError;
 use crate::domain::{SensorId, SensorMeasurement, SensorMeasurementPoint, SensorTimeSeries};
 use crate::infrastructure::store::sensor_measurements as sensor_measurement_store;
 use arksync_event_router::EventId;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use sqlx::PgExecutor;
 
 pub async fn record_sensor_measurement(
@@ -23,8 +23,8 @@ pub async fn record_sensor_measurement(
 pub async fn load_sensor_time_series(
     executor: impl PgExecutor<'_>,
     sensor_id: SensorId,
-    window_start: Timestamp,
-    window_end: Timestamp,
+    window_start: DateTime<Utc>,
+    window_end: DateTime<Utc>,
     limit: i64,
 ) -> Result<SensorTimeSeries, HubSensorError> {
     let measurements = sensor_measurement_store::list_sensor_measurements_since(
@@ -54,8 +54,8 @@ pub async fn load_sensor_time_series(
 
 pub async fn load_latest_sensor_time_series(
     executor: impl PgExecutor<'_> + Copy,
-    window_start: Timestamp,
-    window_end: Timestamp,
+    window_start: DateTime<Utc>,
+    window_end: DateTime<Utc>,
     limit: i64,
 ) -> Result<Option<SensorTimeSeries>, HubSensorError> {
     let Some(sensor_id) = sensor_measurement_store::latest_sensor_id(executor).await? else {

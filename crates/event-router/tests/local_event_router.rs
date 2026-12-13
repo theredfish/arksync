@@ -8,7 +8,7 @@ use arksync_event_router::{
 };
 use arksync_sensor::infrastructure::events::{SensorEvent, SerialSensorPlugged};
 use arksync_sensor::serial_port::{SerialPortMetadata, DEFAULT_BAUD_RATE};
-use arksync_utils::time::Timestamp;
+use chrono::DateTime;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::{Channel, Sender};
 use serde::{Deserialize, Serialize};
@@ -51,7 +51,7 @@ fn sensor_event() -> SensorEventEnvelope {
         TestSource::Knot {
             label: "rtd-knot".to_string(),
         },
-        Timestamp::from_unix_millis(1_779_840_000_000),
+        DateTime::from_timestamp_millis(1_779_840_000_000).unwrap(),
         SensorEvent::SerialSensorPlugged(SerialSensorPlugged {
             metadata: SerialPortMetadata {
                 port_name: "/dev/ttyUSB0".to_string(),

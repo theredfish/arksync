@@ -5,14 +5,14 @@
 use crate::application::HubService;
 use arksync_knot::domain::KnotEventSource;
 use arksync_sensor::serial_port::SerialPortMetadata;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 
 pub(super) fn handle_sensor_plugged(
     hub: &mut HubService,
     source: KnotEventSource,
     metadata: SerialPortMetadata,
-    observed_at: Timestamp,
-    received_at: Timestamp,
+    observed_at: DateTime<Utc>,
+    received_at: DateTime<Utc>,
 ) {
     hub.observe_serial_sensor(source, metadata, observed_at, received_at);
 }

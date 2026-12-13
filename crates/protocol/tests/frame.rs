@@ -10,7 +10,7 @@ use arksync_protocol::knot::{
 use arksync_protocol::{
     decode_frame, encode_frame, ArkSyncActor, Config, ProtocolFrameError, CONFIG,
 };
-use arksync_utils::time::Timestamp;
+use chrono::DateTime;
 
 fn hello_envelope() -> KnotEnvelope {
     EventEnvelope::new_with_id(
@@ -18,7 +18,7 @@ fn hello_envelope() -> KnotEnvelope {
         ArkSyncActor::Knot {
             hardware_uid: "knot-rpi-1".into(),
         },
-        Timestamp::from_unix_millis(1_779_840_000_000),
+        DateTime::from_timestamp_millis(1_779_840_000_000).unwrap(),
         KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Hello(KnotHello {
             hardware_uid: "knot-rpi-1".into(),
             capabilities: KnotCapabilities {
@@ -146,7 +146,7 @@ fn documented_minimal_hello_matches_the_wire_format() {
         ArkSyncActor::Knot {
             hardware_uid: "k1".into(),
         },
-        Timestamp::from_unix_millis(0),
+        DateTime::UNIX_EPOCH,
         KnotMessage::from(KnotControlMessage::Hello(KnotHello {
             hardware_uid: "k1".into(),
             capabilities: KnotCapabilities::default(),

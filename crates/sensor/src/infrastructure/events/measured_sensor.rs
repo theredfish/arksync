@@ -4,7 +4,7 @@
 
 use crate::serial_port::SerialPortMetadata;
 use alloc::string::String;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -35,7 +35,8 @@ pub enum SensorKind {
 pub struct SensorMeasurement {
     pub value: f64,
     pub unit: MeasurementUnit,
-    pub measured_at: Timestamp,
+    #[serde(with = "chrono::serde::ts_milliseconds")]
+    pub measured_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

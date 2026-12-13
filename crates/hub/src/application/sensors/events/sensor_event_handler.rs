@@ -4,7 +4,7 @@
 
 use crate::application::{HubError, HubService};
 use arksync_sensor::infrastructure::events::SensorEvent;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 
 use super::sensor_plugged::handle_sensor_plugged;
 use super::sensor_provisioning_conflict::handle_sensor_provisioning_conflict;
@@ -14,7 +14,7 @@ impl HubService {
     pub fn handle_sensor_event(
         &mut self,
         event: HubSensorEventEnvelope,
-        received_at: Timestamp,
+        received_at: DateTime<Utc>,
     ) -> Result<(), HubError> {
         let source = event.source;
         let occurred_at = event.occurred_at;

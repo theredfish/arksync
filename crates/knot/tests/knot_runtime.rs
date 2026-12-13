@@ -16,7 +16,7 @@ use {
         KnotActuatorRuleAssertion, KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection,
         KnotSensorBinding,
     },
-    arksync_utils::time::Timestamp,
+    chrono::{DateTime, Utc},
 };
 
 fn serial_sensor(serial_number: &str) -> SerialSensor {
@@ -81,8 +81,8 @@ fn actuator_config(config_id: &str) -> KnotActuatorConfig {
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
-fn timestamp() -> Timestamp {
-    Timestamp::from_unix_millis(1_780_000_000_000)
+fn timestamp() -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(1_780_000_000_000).unwrap()
 }
 
 #[cfg(feature = "knot-nostd-runtime")]

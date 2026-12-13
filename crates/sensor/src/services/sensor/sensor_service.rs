@@ -10,7 +10,7 @@ use crate::infrastructure::events::{
 use crate::sensor::{Sensor, SensorConnection};
 use crate::services::sensor::{detect_unplugged_sensors, healthcheck};
 use arksync_event_router::{EventEnvelope, EventPublisher};
-use arksync_utils::time::Timestamp;
+use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
@@ -210,7 +210,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(&metadata.serial_number),
             (),
-            Timestamp::now(),
+            Utc::now(),
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata }),
         ));
     }
@@ -232,7 +232,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(device_uid.as_ref()),
             (),
-            Timestamp::now(),
+            Utc::now(),
             SensorEvent::SensorProvisioned(SensorProvisioned {
                 device_uid,
                 sensor: measured_sensor,
@@ -254,7 +254,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             event_id_from_counter(self.event_counter),
             (),
-            Timestamp::now(),
+            Utc::now(),
             SensorEvent::SensorProvisioningConflict(SensorProvisioningConflict {
                 reason,
                 sensor: measured_sensor,
@@ -304,7 +304,7 @@ mod tests {
     use crate::error::{Result, SensorError};
     use crate::sensor::{SensorInfo, SensorName, SensorState, SensorStateReason};
     use crate::serial_port::{SerialPortMetadata, DEFAULT_BAUD_RATE};
-    use chrono::Utc;
+    use chrono::DateTime;
 
     struct MockSensor {
         metadata: SerialPortMetadata,
@@ -379,7 +379,7 @@ mod tests {
             SensorEvent::SensorProvisioned(SensorProvisioned { device_uid, .. })
                 if device_uid.as_ref() == "A1B2C3D4E5F6G7H8"
         ));
-        assert_ne!(plugged_event.occurred_at.unix_millis, 0);
+        assert_ne!(plugged_event.occurred_at, DateTime::UNIX_EPOCH);
         assert!(matches!(
             plugged_event.payload,
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata })

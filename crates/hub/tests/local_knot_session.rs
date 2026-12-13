@@ -17,7 +17,7 @@ use arksync_protocol::knot::{
     KnotPayload,
 };
 use arksync_protocol::ArkSyncActor;
-use arksync_utils::time::Timestamp;
+use chrono::DateTime;
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use tokio::time::{timeout, Duration};
@@ -27,7 +27,7 @@ fn envelope(source: ArkSyncActor, message: impl Into<KnotMessage>) -> KnotEnvelo
     EventEnvelope::new_with_id(
         EventId::new(),
         source,
-        Timestamp::from_unix_millis(1_780_000_000_000),
+        DateTime::from_timestamp_millis(1_780_000_000_000).unwrap(),
         message.into(),
     )
 }

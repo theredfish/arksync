@@ -3,8 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_hub::SensorTimeSeries;
-use arksync_utils::time::Timestamp;
-use chrono::{Local, TimeZone};
+use chrono::{DateTime, Local, Utc};
 use serde::Serialize;
 use std::{
     collections::HashSet,
@@ -174,9 +173,8 @@ fn round_to_tenth(value: f32) -> f32 {
 }
 
 async fn load_latest_time_series(window: Duration, limit: i64) -> Option<SensorTimeSeries> {
-    let window_end = Timestamp::now();
-    let window_start =
-        Timestamp::from_unix_millis(window_end.unix_millis - window.as_millis() as i64);
+    let window_end = Utc::now();
+    let window_start = window_end - window;
 
     match arksync_hub::load_latest_sensor_time_series(
         arksync_db::pool(),
@@ -210,20 +208,16 @@ fn series_has_live_measurement(series: &SensorTimeSeries) -> bool {
         .unwrap_or(false)
 }
 
-fn timestamp_is_live(timestamp: Timestamp) -> bool {
-    let now = Timestamp::now();
-    let live_window_start =
-        Timestamp::from_unix_millis(now.unix_millis - TEMPERATURE_LIVE_WINDOW.as_millis() as i64);
-
-    timestamp >= live_window_start && timestamp <= now
+fn timestamp_is_live(timestamp: DateTime<Utc>) -> bool {
+    let now = Utc::now();
+    (now - TEMPERATURE_LIVE_WINDOW..=now).contains(&timestamp)
 }
 
-fn format_timestamp(timestamp: Timestamp) -> String {
-    Local
-        .timestamp_millis_opt(timestamp.unix_millis)
-        .single()
-        .map(|datetime| datetime.format("%H:%M:%S").to_string())
-        .unwrap_or_else(|| "--:--:--".to_string())
+fn format_timestamp(timestamp: DateTime<Utc>) -> String {
+    timestamp
+        .with_timezone(&Local)
+        .format("%H:%M:%S")
+        .to_string()
 }
 
 #[cfg(test)]

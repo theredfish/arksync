@@ -13,7 +13,7 @@ use arksync_sensor::device_uid::DeviceUid;
 use arksync_sensor::infrastructure::events::MeasuredSensor;
 use arksync_sensor::sensor::DEFAULT_MEASUREMENT_INTERVAL;
 use arksync_sensor::serial_port::SerialPortMetadata;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use sqlx::{PgExecutor, PgTransaction};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +28,7 @@ pub struct RegisterSensor {
     pub sensor_id: SensorId,
     pub display_name: String,
     pub metadata: SerialPortMetadata,
-    pub registered_at: Timestamp,
+    pub registered_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -214,8 +214,8 @@ impl HubService {
         &mut self,
         source: KnotEventSource,
         metadata: SerialPortMetadata,
-        observed_at: Timestamp,
-        received_at: Timestamp,
+        observed_at: DateTime<Utc>,
+        received_at: DateTime<Utc>,
     ) {
         if let Some(observed) = self
             .observed_serial_sensors

@@ -6,7 +6,7 @@ use arksync_actuator::application::protocol::ActuatorMessage;
 use arksync_actuator::relay::{RelayDriver, RelayState, MIST_RELAY};
 use arksync_event_router::{EventEnvelope, EventHandlerError, EventRouter};
 use arksync_protocol::knot::KnotConfig;
-use arksync_utils::time::Timestamp;
+use chrono::Utc;
 use tokio::sync::mpsc;
 
 use crate::application::{knot_actuator_message, KnotRuntime, KnotSessionHandle};
@@ -51,16 +51,12 @@ impl TokioKnotActuatorService {
         while let Some(input) = self.event_rx.recv().await {
             match input {
                 TokioKnotActuatorInput::ApplyConfig(config) => {
-                    if let Err(error) = runtime.apply_actuator_config(config, Timestamp::now()) {
+                    if let Err(error) = runtime.apply_actuator_config(config, Utc::now()) {
                         log::warn!("Knot rejected actuator configuration: {error:?}");
                     }
                 }
                 TokioKnotActuatorInput::SensorValue { device_uid, value } => {
-                    runtime.observe_actuator_sensor_device_value(
-                        &device_uid,
-                        value,
-                        Timestamp::now(),
-                    );
+                    runtime.observe_actuator_sensor_device_value(&device_uid, value, Utc::now());
                 }
             }
         }

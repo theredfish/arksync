@@ -10,10 +10,10 @@ use arksync_hub::{
 use arksync_knot::domain::{KnotEventSource, KnotHubId, KnotId};
 use arksync_sensor::infrastructure::events::{SensorEvent, SerialSensorPlugged};
 use arksync_sensor::serial_port::{SerialPortMetadata, DEFAULT_BAUD_RATE};
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 
-fn timestamp(unix_millis: i64) -> Timestamp {
-    Timestamp::from_unix_millis(unix_millis)
+fn timestamp(unix_millis: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(unix_millis).unwrap()
 }
 
 fn metadata(serial_number: &str) -> SerialPortMetadata {

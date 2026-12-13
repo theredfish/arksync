@@ -9,7 +9,7 @@ use arksync_protocol::knot::{
     KnotControlMessage, KnotEnvelope, KnotHello, KnotMessage, KnotPayload, KnotRejectionReason,
 };
 use arksync_protocol::ArkSyncActor;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 
 use crate::application::{
     ConnectionState, KeepAliveConfig, KnotOutbox, KnotOutboxError, PeerPresence, RetryPolicy,
@@ -82,7 +82,7 @@ impl KnotProtocolRuntime {
     pub fn start(
         &mut self,
         event_id: EventId,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
         now_ms: u64,
     ) -> Result<(), KnotProtocolRuntimeError> {
         let envelope = self.envelope(
@@ -106,7 +106,7 @@ impl KnotProtocolRuntime {
         &mut self,
         message: KnotMessage,
         event_id: EventId,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
         now_ms: u64,
     ) -> Result<(), KnotProtocolRuntimeError> {
         let envelope = self.envelope(event_id, occurred_at, message);
@@ -134,7 +134,7 @@ impl KnotProtocolRuntime {
         &mut self,
         envelope: &KnotEnvelope,
         response_event_id: EventId,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
         now_ms: u64,
     ) -> Result<(), KnotProtocolRuntimeError> {
         if self.presence.state() == ConnectionState::Closed {
@@ -266,7 +266,7 @@ impl KnotProtocolRuntime {
     pub fn tick(
         &mut self,
         event_id: EventId,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
         now_ms: u64,
     ) -> Result<(), KnotProtocolRuntimeError> {
         if self.presence.state() == ConnectionState::Closed {
@@ -376,7 +376,7 @@ impl KnotProtocolRuntime {
         config: KnotConfig,
         config_event_id: EventId,
         event_id: EventId,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
         now_ms: u64,
         request_id: EventId,
     ) -> Result<(), KnotProtocolRuntimeError> {
@@ -407,7 +407,7 @@ impl KnotProtocolRuntime {
     fn envelope(
         &self,
         event_id: EventId,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
         payload: KnotMessage,
     ) -> KnotEnvelope {
         EventEnvelope::new_with_id(

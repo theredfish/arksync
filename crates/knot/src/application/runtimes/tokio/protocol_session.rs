@@ -5,7 +5,7 @@
 use arksync_event_router::{EventHandler, EventId, EventRouter};
 use arksync_protocol::knot::{KnotConfig, KnotEnvelope, KnotMessage, KnotPayload};
 use arksync_protocol::ArkSyncActor;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
@@ -27,8 +27,8 @@ pub struct KnotSessionStatus {
 /// Bounded application port for publishing messages and observing the session.
 #[derive(Clone)]
 pub struct KnotSessionHandle {
-    outgoing: mpsc::Sender<(Timestamp, KnotMessage)>,
-    non_confirmable: mpsc::Sender<(Timestamp, KnotMessage)>,
+    outgoing: mpsc::Sender<(DateTime<Utc>, KnotMessage)>,
+    non_confirmable: mpsc::Sender<(DateTime<Utc>, KnotMessage)>,
     status: watch::Receiver<KnotSessionStatus>,
 }
 
@@ -53,7 +53,7 @@ impl core::fmt::Display for KnotPublishError {
 impl std::error::Error for KnotPublishError {}
 
 impl KnotSessionHandle {
-    fn sender(&self, message: &KnotMessage) -> Option<&mpsc::Sender<(Timestamp, KnotMessage)>> {
+    fn sender(&self, message: &KnotMessage) -> Option<&mpsc::Sender<(DateTime<Utc>, KnotMessage)>> {
         match message {
             KnotMessage::Con(_) => Some(&self.outgoing),
             KnotMessage::Non(KnotPayload::Sensor(_)) => Some(&self.non_confirmable),
@@ -71,7 +71,7 @@ impl KnotSessionHandle {
             return Err(KnotPublishError::Unsupported(message));
         };
         sender
-            .send((Timestamp::now(), message))
+            .send((Utc::now(), message))
             .await
             .map_err(|mpsc::error::SendError((_, message))| KnotPublishError::Closed(message))
     }
@@ -83,7 +83,7 @@ impl KnotSessionHandle {
     pub fn try_publish_at(
         &self,
         message: KnotMessage,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
     ) -> Result<(), KnotPublishError> {
         let Some(sender) = self.sender(&message) else {
             return Err(KnotPublishError::Unsupported(message));
@@ -110,8 +110,8 @@ impl KnotSessionHandle {
 pub struct TokioKnotSession {
     runtime: KnotProtocolRuntime,
     link: TokioMessageLink<KnotEnvelope>,
-    outgoing: mpsc::Receiver<(Timestamp, KnotMessage)>,
-    non_confirmable: mpsc::Receiver<(Timestamp, KnotMessage)>,
+    outgoing: mpsc::Receiver<(DateTime<Utc>, KnotMessage)>,
+    non_confirmable: mpsc::Receiver<(DateTime<Utc>, KnotMessage)>,
     handle: KnotSessionHandle,
     status: watch::Sender<KnotSessionStatus>,
     events: EventRouter<KnotMessage, ArkSyncActor>,
@@ -174,7 +174,7 @@ impl TokioKnotSession {
         shutdown: CancellationToken,
     ) -> Result<(), KnotProtocolRuntimeError> {
         let started_at = Instant::now();
-        self.runtime.start(EventId::new(), Timestamp::now(), 0)?;
+        self.runtime.start(EventId::new(), Utc::now(), 0)?;
         let mut tick = tokio::time::interval(self.tick_interval);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
@@ -198,7 +198,7 @@ impl TokioKnotSession {
                 incoming = self.link.receive() => {
                     let Ok(Some(message)) = incoming else { return Ok(()); };
                     let now_ms = started_at.elapsed().as_millis() as u64;
-                    match self.runtime.receive(&message, EventId::new(), Timestamp::now(), now_ms) {
+                    match self.runtime.receive(&message, EventId::new(), Utc::now(), now_ms) {
                         Ok(()) => {
                             let report = self.events.publish(&message);
                             if report.rejected > 0 {
@@ -215,7 +215,7 @@ impl TokioKnotSession {
                     self.runtime.publish(message, EventId::new(), occurred_at, started_at.elapsed().as_millis() as u64)?;
                 }
                 _ = tick.tick() => {
-                    self.runtime.tick(EventId::new(), Timestamp::now(), started_at.elapsed().as_millis() as u64)?;
+                    self.runtime.tick(EventId::new(), Utc::now(), started_at.elapsed().as_millis() as u64)?;
                 }
             }
         }

@@ -8,7 +8,7 @@ use arksync_protocol::knot::{
     KnotSensorMessage,
 };
 use arksync_protocol::ArkSyncActor;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use eyre::{Result, WrapErr};
 use sqlx::PgPool;
 
@@ -34,8 +34,8 @@ pub async fn handle_knot_protocol_event(
     pool: &PgPool,
     event: &KnotEnvelope,
     response_event_id: EventId,
-    responded_at: Timestamp,
-    received_at: Timestamp,
+    responded_at: DateTime<Utc>,
+    received_at: DateTime<Utc>,
     sensor_registry: &mut SensorRegistry,
 ) -> Result<KnotProtocolEventResult> {
     let reject = |reason| rejected(event, response_event_id, responded_at, reason);
@@ -251,7 +251,11 @@ pub async fn handle_knot_protocol_event(
     Ok(result)
 }
 
-fn accepted(event: &KnotEnvelope, response_id: EventId, at: Timestamp) -> KnotProtocolEventResult {
+fn accepted(
+    event: &KnotEnvelope,
+    response_id: EventId,
+    at: DateTime<Utc>,
+) -> KnotProtocolEventResult {
     KnotProtocolEventResult {
         response: event
             .payload
@@ -266,7 +270,7 @@ fn accepted(event: &KnotEnvelope, response_id: EventId, at: Timestamp) -> KnotPr
 fn rejected(
     event: &KnotEnvelope,
     response_id: EventId,
-    at: Timestamp,
+    at: DateTime<Utc>,
     reason: KnotRejectionReason,
 ) -> KnotProtocolEventResult {
     KnotProtocolEventResult {
@@ -286,7 +290,7 @@ fn rejected(
     }
 }
 
-fn response(event_id: EventId, occurred_at: Timestamp, ack: KnotAck) -> KnotEnvelope {
+fn response(event_id: EventId, occurred_at: DateTime<Utc>, ack: KnotAck) -> KnotEnvelope {
     EventEnvelope::new_with_id(
         event_id,
         ArkSyncActor::Hub {

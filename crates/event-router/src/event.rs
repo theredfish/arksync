@@ -5,7 +5,7 @@
 //! Generic event envelopes shared by event routers and transport adapters.
 
 use crate::EventId;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, SubsecRound, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -13,16 +13,18 @@ use serde::{Deserialize, Serialize};
 pub struct EventEnvelope<E, S = ()> {
     pub id: EventId,
     pub source: S,
-    pub occurred_at: Timestamp,
+    /// Constructors keep millisecond precision so local and replayed events agree.
+    #[serde(with = "chrono::serde::ts_milliseconds")]
+    pub occurred_at: DateTime<Utc>,
     pub payload: E,
 }
 
 impl<E, S> EventEnvelope<E, S> {
-    pub fn new_with_id(id: EventId, source: S, occurred_at: Timestamp, payload: E) -> Self {
+    pub fn new_with_id(id: EventId, source: S, occurred_at: DateTime<Utc>, payload: E) -> Self {
         Self {
             id,
             source,
-            occurred_at,
+            occurred_at: occurred_at.trunc_subsecs(3),
             payload,
         }
     }
@@ -30,7 +32,7 @@ impl<E, S> EventEnvelope<E, S> {
 
 #[cfg(feature = "uuid-v4")]
 impl<E, S> EventEnvelope<E, S> {
-    pub fn new(source: S, occurred_at: Timestamp, payload: E) -> Self {
+    pub fn new(source: S, occurred_at: DateTime<Utc>, payload: E) -> Self {
         Self::new_with_id(EventId::new(), source, occurred_at, payload)
     }
 }

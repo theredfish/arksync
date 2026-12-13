@@ -6,8 +6,8 @@ use crate::domain::SensorMeasurement;
 use crate::infrastructure::store::sensor_kind_from_str;
 use arksync_knot::domain::KnotEventSource;
 use arksync_sensor::infrastructure::events::MeasurementUnit;
-use arksync_utils::time::Timestamp;
 use arksync_utils::uuid::Uuid;
+use chrono::{DateTime, Utc};
 use sqlx::FromRow;
 
 #[derive(Clone, Debug, FromRow)]
@@ -18,8 +18,8 @@ pub(super) struct SensorMeasurementRecord {
     pub sensor_kind: String,
     pub unit: String,
     pub value: f64,
-    pub measured_at_unix_millis: i64,
-    pub received_at_unix_millis: i64,
+    pub measured_at: DateTime<Utc>,
+    pub received_at: DateTime<Utc>,
 }
 
 impl From<SensorMeasurementRecord> for SensorMeasurement {
@@ -33,8 +33,8 @@ impl From<SensorMeasurementRecord> for SensorMeasurement {
             kind: sensor_kind_from_str(&record.sensor_kind),
             value: record.value,
             unit: measurement_unit_from_str(&record.unit),
-            measured_at: Timestamp::from_unix_millis(record.measured_at_unix_millis),
-            received_at: Timestamp::from_unix_millis(record.received_at_unix_millis),
+            measured_at: record.measured_at,
+            received_at: record.received_at,
         }
     }
 }

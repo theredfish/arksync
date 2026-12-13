@@ -11,6 +11,7 @@ uuid-v4 = ["arksync-utils/uuid-v4"]
 [dependencies]
 arksync-macros.workspace = true
 arksync-utils.workspace = true
+chrono.workspace = true
 postcard = { version = "1", default-features = false }
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
 

@@ -14,16 +14,20 @@ use arksync_protocol::knot::{
     KnotPayload, KnotSensorMeasurementBatch, KnotSensorMessage,
 };
 use arksync_protocol::ArkSyncActor;
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 use tokio::task::JoinSet;
 use tokio::time::{timeout, Duration};
 use tokio_util::sync::CancellationToken;
+
+fn timestamp(unix_millis: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(unix_millis).unwrap()
+}
 
 fn hub_message(message: impl Into<KnotMessage>) -> KnotEnvelope {
     EventEnvelope::new_with_id(
         EventId::new(),
         ArkSyncActor::Hub { hub_id: [1; 16] },
-        Timestamp::from_unix_millis(0),
+        DateTime::UNIX_EPOCH,
         message.into(),
     )
 }
@@ -121,7 +125,7 @@ async fn saturated_link_still_receives_acks_and_keeps_config_after_closure() {
             .await
             .unwrap();
 
-        let acquired_at = Timestamp::from_unix_millis(123);
+        let acquired_at = timestamp(123);
         for _ in 0..4 {
             handle
                 .try_publish_at(
@@ -224,34 +228,23 @@ async fn non_publication_progresses_with_a_full_reliable_outbox_and_application_
             },
         ));
         handle
-            .try_publish_at(
-                KnotMessage::Con(payload.clone()),
-                Timestamp::from_unix_millis(1),
-            )
+            .try_publish_at(KnotMessage::Con(payload.clone()), timestamp(1))
             .unwrap();
         assert!(matches!(
-            handle.try_publish_at(
-                KnotMessage::Con(payload.clone()),
-                Timestamp::from_unix_millis(2)
-            ),
+            handle.try_publish_at(KnotMessage::Con(payload.clone()), timestamp(2)),
             Err(KnotPublishError::Full(_))
         ));
         handle
-            .try_publish_at(
-                KnotMessage::Non(payload.clone()),
-                Timestamp::from_unix_millis(3),
-            )
+            .try_publish_at(KnotMessage::Non(payload.clone()), timestamp(3))
             .unwrap();
         let received = hub.receive().await.unwrap().unwrap();
         assert_eq!(received.payload, KnotMessage::Non(payload));
-        assert_eq!(received.occurred_at, Timestamp::from_unix_millis(3));
+        assert_eq!(received.occurred_at, timestamp(3));
         let ack = KnotMessage::Ack(KnotAck::Processed {
             event_id: applied.id,
         });
-        assert!(
-            matches!(handle.try_publish_at(ack.clone(), Timestamp::from_unix_millis(4)),
-            Err(KnotPublishError::Unsupported(message)) if message == ack)
-        );
+        assert!(matches!(handle.try_publish_at(ack.clone(), timestamp(4)),
+            Err(KnotPublishError::Unsupported(message)) if message == ack));
         shutdown.cancel();
         task.await.unwrap().unwrap();
     })

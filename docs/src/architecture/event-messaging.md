@@ -153,7 +153,7 @@ Session handles provide local queue acceptance, not end-to-end delivery confirma
 
 Sensor discovery, provisioning conflicts, provisioning, and measurements use `KnotSensorMessage`. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.
 
-Event envelopes and sensor readings share `arksync_utils::time::Timestamp`. Its `from_unix_millis` constructor works in `no_std` with a value supplied by the device. The `std` feature also provides `Timestamp::now()` for reading the host clock.
+Event envelopes and sensor readings use `chrono::DateTime<Utc>` on both the Hub and the Knot. Host runtimes read the system clock with `Utc::now()`. A `no_std` runtime can use `DateTime::from_timestamp_millis` with Unix time supplied by the device. Serde encodes `occurred_at` and `measured_at` as integer Unix milliseconds in both Postcard frames and the Hub’s JSON receipts.
 
 Each measurement has a `measured_at` timestamp in Unix milliseconds (UTC), which the Knot captures when the sensor read completes. The Hub preserves that timestamp for time-series queries and records its own `received_at` separately. The difference includes time spent in queues and transport as well as any offset between the two clocks.
 

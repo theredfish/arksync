@@ -18,10 +18,10 @@ use arksync_protocol::knot::{
     KnotSensorProvisioned, KnotSerialPort,
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor};
-use arksync_utils::time::Timestamp;
+use chrono::{DateTime, Utc};
 
-fn timestamp(unix_millis: i64) -> Timestamp {
-    Timestamp::from_unix_millis(unix_millis)
+fn timestamp(unix_millis: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(unix_millis).unwrap()
 }
 
 fn knot_event(
@@ -90,6 +90,18 @@ fn measurement(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
             },
         ))),
     )
+}
+
+#[test]
+fn measurement_receipt_uses_unix_milliseconds_for_both_timestamps() -> eyre::Result<()> {
+    let event = measurement(EventId::from_bytes([1; 16]), "knot-1");
+    let receipt = serde_json::to_value(&event)?;
+    let measurements = &receipt["payload"]["Con"]["Sensor"]["Measurements"]["measurements"];
+
+    assert_eq!(receipt["occurred_at"], 1_780_000_000_000_i64);
+    assert_eq!(measurements[0]["measured_at"], 1_779_999_999_500_i64);
+    assert_eq!(serde_json::from_value::<KnotEnvelope>(receipt)?, event);
+    Ok(())
 }
 
 #[arksync_testing::test]
@@ -387,9 +399,8 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
         &mut sensor_registry,
     )
     .await?;
-    let timestamps: Vec<(i64, i64)> = sqlx::query_as(
-        "select (extract(epoch from measured_at) * 1000)::bigint,
-                (extract(epoch from received_at) * 1000)::bigint
+    let timestamps: Vec<(DateTime<Utc>, DateTime<Utc>)> = sqlx::query_as(
+        "select measured_at, received_at
          from sensor_measurements where event_id = $1 order by measured_at",
     )
     .bind(measurement_id.uuid_v4())
@@ -426,8 +437,8 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     assert_eq!(
         timestamps,
         vec![
-            (first_measured_at.unix_millis, received_at.unix_millis),
-            (second_measured_at.unix_millis, received_at.unix_millis),
+            (first_measured_at, received_at),
+            (second_measured_at, received_at),
         ]
     );
     assert_eq!(sensor_count, 1);
