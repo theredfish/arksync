@@ -27,7 +27,14 @@ impl<T> ConfigHandler<T> {
         }
     }
 
-    /// Validate the process environment and initialize this crate's settings once.
+    /// Supply settings before the first call to `load` or access through `Deref`.
+    /// Returns the supplied value unchanged if settings were already initialized.
+    #[cfg(feature = "std")]
+    pub fn init(&self, config: T) -> Result<(), T> {
+        self.current.set(config)
+    }
+
+    /// Validate the process environment and use its defaults only if no settings were supplied.
     #[cfg(feature = "std")]
     pub fn load(&self) -> Result<&T, crate::InvalidEnvironment> {
         let environment = Environment::current()?;
@@ -55,6 +62,25 @@ mod tests {
         let environment = Environment::default();
         assert_eq!(database.for_env(environment), 5433);
         assert_eq!(hub.for_env(environment), "local-hub");
+    }
+
+    #[cfg(feature = "std")]
+    #[test]
+    fn explicit_settings_skip_the_default_constructor() {
+        let config = ConfigHandler::<u16>::new(|| panic!("unexpected default configuration"));
+        assert_eq!(config.init(6543), Ok(()));
+        assert_eq!(*config.load().unwrap(), 6543);
+        assert_eq!(config.init(7654), Err(7654));
+        assert_eq!(*config, 6543);
+    }
+
+    #[cfg(feature = "std")]
+    #[test]
+    fn first_read_prevents_late_initialization() {
+        let config = ConfigHandler::new(|| 5433);
+        assert_eq!(*config, 5433);
+        assert_eq!(config.init(6543), Err(6543));
+        assert_eq!(*config.load().unwrap(), 5433);
     }
 
     #[cfg(feature = "std")]
