@@ -51,10 +51,10 @@ pub struct Knot {
     pub hardware_uid: String,
     pub role: KnotRole,
     pub status: KnotStatus,
-    /// Pending or rejected revision. None once the Knot is up to date.
-    pub next_cfg_version: Option<i64>,
+    /// Revision the Hub wants the Knot to apply.
+    pub desired_cfg_version: i64,
     /// Latest revision confirmed by the Knot. None before its first success.
     pub cfg_version: Option<i64>,
-    pub next_cfg_status: KnotConfigStatus,
-    pub next_cfg_error: Option<String>,
+    pub desired_cfg_status: KnotConfigStatus,
+    pub desired_cfg_error: Option<String>,
 }

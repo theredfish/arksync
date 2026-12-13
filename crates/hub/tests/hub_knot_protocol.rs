@@ -227,7 +227,7 @@ async fn config_applied_updates_knot_state_once(pool: arksync_testing::PgPool) -
         .find(|knot| knot.hardware_uid == hardware_uid)
         .expect("Knot must exist");
 
-    assert_eq!(knot.next_cfg_status, KnotConfigStatus::Applied);
+    assert_eq!(knot.desired_cfg_status, KnotConfigStatus::Applied);
     assert_eq!(knot.cfg_version, Some(1));
     assert!(matches!(
         response.payload,
@@ -285,10 +285,10 @@ async fn config_rejected_records_the_reason_and_is_acknowledged(
         .expect("Knot must exist");
 
     assert_eq!(knot.cfg_version, None);
-    assert_eq!(knot.next_cfg_version, Some(1));
-    assert_eq!(knot.next_cfg_status, KnotConfigStatus::Rejected);
+    assert_eq!(knot.desired_cfg_version, 1);
+    assert_eq!(knot.desired_cfg_status, KnotConfigStatus::Rejected);
     assert_eq!(
-        knot.next_cfg_error.as_deref(),
+        knot.desired_cfg_error.as_deref(),
         Some("GPIO 17 is unavailable")
     );
     assert!(matches!(
@@ -507,6 +507,7 @@ async fn configuration_results_are_correlated_and_never_regress_state(
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     let v2 = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
+    let other_v2 = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
 
     // Version 1 can finish while 2 is pending, without claiming 2 is applied.
     let event = applied(uid, &v1, 1);
@@ -515,14 +516,24 @@ async fn configuration_results_are_correlated_and_never_regress_state(
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     assert_eq!(record.cfg_version, Some(1));
-    assert_eq!(record.next_cfg_version, Some(2));
-    assert_eq!(record.next_cfg_status, KnotConfigStatus::Pending);
+    assert_eq!(record.desired_cfg_version, 2);
+    assert_eq!(record.desired_cfg_status, KnotConfigStatus::Pending);
 
     let event = applied(uid, &v2, 2);
     assert_processed(&process(&pool, &mut registry, &event).await?, &event);
-    for late in [applied(uid, &v1, 1), rejected(uid, &other_v1, 1)] {
+    for late in [
+        applied(uid, &v1, 1),
+        rejected(uid, &other_v1, 1),
+        rejected(uid, &other_v2, 2),
+    ] {
         assert_processed(&process(&pool, &mut registry, &late).await?, &late);
     }
+    let delivery_status: KnotConfigStatus =
+        sqlx::query_scalar("select status from knot_config_deliveries where event_id = $1")
+            .bind(other_v2.id.uuid_v4())
+            .fetch_one(&pool)
+            .await?;
+    assert_eq!(delivery_status, KnotConfigStatus::Rejected);
     // Unknown origin, wrong version, overflow, another Knot, and contradictory result.
     for invalid in [
         applied(uid, &hello(EventId::new(), uid), 2),
@@ -549,10 +560,10 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
-    assert_eq!(record.next_cfg_version, None);
+    assert_eq!(record.desired_cfg_version, 2);
     assert_eq!(record.cfg_version, Some(2));
-    assert_eq!(record.next_cfg_status, KnotConfigStatus::Applied);
-    assert_eq!(record.next_cfg_error, None);
+    assert_eq!(record.desired_cfg_status, KnotConfigStatus::Applied);
+    assert_eq!(record.desired_cfg_error, None);
 
     // A fresh Hello still receives the current snapshot when no upgrade is pending.
     let reconnect = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
@@ -573,9 +584,9 @@ async fn configuration_results_are_correlated_and_never_regress_state(
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     assert_eq!(record.cfg_version, Some(2));
-    assert_eq!(record.next_cfg_version, Some(3));
-    assert_eq!(record.next_cfg_status, KnotConfigStatus::Rejected);
-    assert_eq!(record.next_cfg_error.as_deref(), Some("pin unavailable"));
+    assert_eq!(record.desired_cfg_version, 3);
+    assert_eq!(record.desired_cfg_status, KnotConfigStatus::Rejected);
+    assert_eq!(record.desired_cfg_error.as_deref(), Some("pin unavailable"));
     Ok(())
 }
 
@@ -592,8 +603,8 @@ async fn startup_preserves_configuration_version_and_application_state(
         .find(|k| k.role == arksync_hub::KnotRole::LocalHub)
         .unwrap();
     assert_eq!(local.cfg_version, None);
-    assert_eq!(local.next_cfg_version, Some(1));
-    assert_eq!(local.next_cfg_status, KnotConfigStatus::Pending);
+    assert_eq!(local.desired_cfg_version, 1);
+    assert_eq!(local.desired_cfg_status, KnotConfigStatus::Pending);
     let mut registry = SensorRegistry::load(&pool).await?;
     knot_store::increment_station_knot_config_version(&pool, local.id)
         .await
@@ -637,10 +648,10 @@ async fn startup_preserves_configuration_version_and_application_state(
         let after = knot_store::station_knot_by_hardware_uid(&pool, &local.hardware_uid)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
-        assert_eq!(after.next_cfg_version, before.next_cfg_version);
+        assert_eq!(after.desired_cfg_version, before.desired_cfg_version);
         assert_eq!(after.cfg_version, Some(2));
-        assert_eq!(after.next_cfg_status, expected_status);
-        assert_eq!(after.next_cfg_error, before.next_cfg_error);
+        assert_eq!(after.desired_cfg_status, expected_status);
+        assert_eq!(after.desired_cfg_error, before.desired_cfg_error);
     }
     Ok(())
 }

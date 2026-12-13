@@ -9,10 +9,10 @@ comment on table station_knots is null;
 
 alter table station_knots
 drop constraint station_knots_config_state,
-drop column next_cfg_error,
-drop column next_cfg_status,
+drop column desired_cfg_error,
+drop column desired_cfg_status,
 drop column cfg_version,
-drop column next_cfg_version;
+drop column desired_cfg_version;
 
 drop type knot_message_kind;
 drop type knot_config_status;

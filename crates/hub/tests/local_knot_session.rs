@@ -107,7 +107,7 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
             assert_eq!(matching.len(), 1);
             let registered = matching[0];
             assert_eq!(registered.id.as_bytes(), &config.knot_id);
-            assert_eq!(registered.next_cfg_status, KnotConfigStatus::Applied);
+            assert_eq!(registered.desired_cfg_status, KnotConfigStatus::Applied);
             assert_eq!(registered.cfg_version, Some(config.version as i64));
 
             let receipts_before: i64 = sqlx::query_scalar("select count(*) from knot_message_receipts")
@@ -404,7 +404,7 @@ async fn configure_ack_bypasses_a_full_outbox_and_replays_after_loss(
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
         assert_eq!(record.cfg_version, Some(2));
-        assert_eq!(record.next_cfg_status, KnotConfigStatus::Applied);
+        assert_eq!(record.desired_cfg_status, KnotConfigStatus::Applied);
         assert!(
             timeout(Duration::from_millis(2_200), hub_peer.receive())
                 .await

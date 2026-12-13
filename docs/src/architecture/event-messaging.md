@@ -117,16 +117,16 @@ The Hub can later send CON `Configure` without restarting the handshake. The Kno
 
 Before sending configuration through `Ack::Hello` or `Configure`, the Hub records the issued `EventId`, Knot identity, version, and content in `knot_config_deliveries`. A confirmation must match that delivery and cannot contradict its previously accepted outcome. Late confirmations cannot decrease the applied version or replace the status of a newer desired version. Rejection preserves the last applied version, and startup preserves configuration state. The Knot rejects zero or older versions, identity changes, and different content with the same version.
 
-On first registration, the Hub offers revision 1. It records `cfg_version` only after the Knot confirms a revision. The Hub keeps `next_cfg_version` while a change is pending or rejected. A successful confirmation of the target clears that field. On reconnect, the Hub sends the target if present, otherwise the confirmed revision.
+On first registration, the Hub offers revision 1. It records `cfg_version` only after the Knot confirms a revision. The Hub tracks its target in `desired_cfg_version` and sends that revision on reconnect. When the Knot confirms the target, both fields hold the same revision. A late result for another delivery of an already confirmed revision is recorded on that delivery and preserves the Knot's confirmed state.
 
-| Exchange | `cfg_version` | `next_cfg_version` | `next_cfg_status` |
+| Exchange | `cfg_version` | `desired_cfg_version` | `desired_cfg_status` |
 | --- | --- | --- | --- |
 | First registration | NULL | 1 | pending |
-| Knot confirms revision 1 | 1 | NULL | applied |
+| Knot confirms revision 1 | 1 | 1 | applied |
 | Hub prepares revision 2 | 1 | 2 | pending |
 | Knot rejects revision 2 | 1 | 2 | rejected |
 | Hub prepares a correction | 1 | 3 | pending |
-| Knot confirms revision 3 | 3 | NULL | applied |
+| Knot confirms revision 3 | 3 | 3 | applied |
 
 ## Local Sessions And Presence
 

@@ -96,10 +96,10 @@ pub async fn insert_station_knot(
             hardware_uid,
             role,
             status,
-            next_cfg_version,
+            desired_cfg_version,
             cfg_version,
-            next_cfg_status,
-            next_cfg_error
+            desired_cfg_status,
+            desired_cfg_error
         "#,
     )
     .bind(knot.id.uuid_v4())
@@ -126,10 +126,10 @@ pub async fn list_station_knots(
             hardware_uid,
             role,
             status,
-            next_cfg_version,
+            desired_cfg_version,
             cfg_version,
-            next_cfg_status,
-            next_cfg_error
+            desired_cfg_status,
+            desired_cfg_error
         from station_knots
         where deleted_at is null
         order by created_at asc
@@ -154,10 +154,10 @@ pub async fn station_knot_by_hardware_uid(
             hardware_uid,
             role,
             status,
-            next_cfg_version,
+            desired_cfg_version,
             cfg_version,
-            next_cfg_status,
-            next_cfg_error
+            desired_cfg_status,
+            desired_cfg_error
         from station_knots
         where hardware_uid = $1
             and deleted_at is null
@@ -178,12 +178,12 @@ pub async fn increment_station_knot_config_version(
         r#"
         update station_knots
         set
-            next_cfg_version = coalesce(next_cfg_version, cfg_version) + 1,
-            next_cfg_status = 'pending',
-            next_cfg_error = null
+            desired_cfg_version = desired_cfg_version + 1,
+            desired_cfg_status = 'pending',
+            desired_cfg_error = null
         where id = $1
             and deleted_at is null
-        returning next_cfg_version
+        returning desired_cfg_version
         "#,
     )
     .bind(knot_id.uuid_v4())
