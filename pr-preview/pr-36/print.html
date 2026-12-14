@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-9be03c23.js";
+            window.path_to_searchindex_js = "searchindex-2bad7520.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-736c1d48.js"></script>
@@ -367,7 +367,7 @@ Postcard-encoded envelope (32 bytes)
 <p>Session handles provide local queue acceptance, not end-to-end delivery confirmation. The Knot handle’s nonblocking publish returns an unsent message on saturation or unsupported publication. ACKs belong to the protocol runtime. CON and NON application queues are separate so a full reliable outbox does not prevent best-effort sends. The hardware adapters log and discard sensor or actuator reports that cannot enter this queue; live-data prioritization and coalescing belong to the next sensor milestone. The Hub handle accepts <code>Configure</code> commands for its established peer, waits for queue capacity, and registers each delivery before enqueueing it. The hardware services remain running if the communication session closes, with their last applied configuration; explicit runtime shutdown stops their parent tasks. The sensor service’s internal task shutdown is a separate lifecycle improvement.</p>
 <h2 id="sensor-messages"><a class="header" href="#sensor-messages">Sensor Messages</a></h2>
 <p>Sensor discovery, provisioning conflicts, provisioning, and measurements use <code>KnotSensorMessage</code>. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.</p>
-<p>Event envelopes and sensor readings use <code>chrono::DateTime&lt;Utc&gt;</code> on both the Hub and the Knot. Host runtimes read the system clock with <code>Utc::now()</code>. A <code>no_std</code> runtime can use <code>DateTime::from_timestamp_micros</code> with Unix time supplied by the device.</p>
+<p>Event envelopes and sensor readings use <code>chrono::DateTime&lt;Utc&gt;</code> on both the Hub and the Knot. Host runtimes read the system clock with <code>arksync_utils::time::now_utc_micros()</code>. A <code>no_std</code> runtime can use <code>DateTime::from_timestamp_micros</code> with Unix time supplied by the device.</p>
 <p>The Knot captures <code>measured_at</code> when each sensor read completes. A batch can carry readings taken at different times. The Hub stores each reading’s <code>measured_at</code> and its own <code>received_at</code> in separate PostgreSQL <code>timestamptz</code> columns. The difference includes time spent in queues and transport as well as any offset between the two clocks.</p>
 <p>Protocol V1 encodes <code>occurred_at</code> and <code>measured_at</code> as signed 64-bit counts of microseconds since the Unix epoch in Postcard frames and JSON receipts. This matches the resolution of <code>timestamptz</code>. The runtimes discard fractions of a microsecond so local delivery, wire transmission and replay preserve the same timestamps.</p>
 <p>The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends <code>Ack::Processed</code> after commit. When an event ID arrives again, the Hub compares the full decoded envelope with <code>received_envelope</code>. A match replays the original <code>response_envelope</code> if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave <code>response_envelope</code> empty.</p>
