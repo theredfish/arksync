@@ -18,7 +18,7 @@ fn hello_envelope() -> KnotEnvelope {
         ArkSyncActor::Knot {
             hardware_uid: "knot-rpi-1".into(),
         },
-        DateTime::from_timestamp_millis(1_779_840_000_000).unwrap(),
+        DateTime::from_timestamp_micros(1_779_840_000_123_456).unwrap(),
         KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Hello(KnotHello {
             hardware_uid: "knot-rpi-1".into(),
             capabilities: KnotCapabilities {
@@ -76,8 +76,8 @@ fn hello_frame_has_a_stable_v1_representation() {
         frame,
         &[
             65, 82, 75, 1, 1, 1, 1, 1, 1, 1, 65, 1, 129, 1, 1, 1, 1, 1, 1, 1, 1, 10, 107, 110, 111,
-            116, 45, 114, 112, 105, 45, 49, 128, 128, 217, 235, 204, 103, 0, 0, 0, 10, 107, 110,
-            111, 116, 45, 114, 112, 105, 45, 49, 1, 1, 0, 1, 1, 7,
+            116, 45, 114, 112, 105, 45, 49, 128, 137, 183, 175, 169, 176, 169, 6, 0, 0, 0, 10, 107,
+            110, 111, 116, 45, 114, 112, 105, 45, 49, 1, 1, 0, 1, 1, 7,
         ]
     );
 }

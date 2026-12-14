@@ -35,7 +35,7 @@ pub enum SensorKind {
 pub struct SensorMeasurement {
     pub value: f64,
     pub unit: MeasurementUnit,
-    #[serde(with = "chrono::serde::ts_milliseconds")]
+    #[serde(with = "chrono::serde::ts_microseconds")]
     pub measured_at: DateTime<Utc>,
 }
 

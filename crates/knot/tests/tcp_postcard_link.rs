@@ -81,8 +81,8 @@ impl MessageLink<KnotEnvelope> for TcpPostcardLink {
     }
 }
 
-fn timestamp(unix_millis: i64) -> DateTime<Utc> {
-    DateTime::from_timestamp_millis(unix_millis).unwrap()
+fn timestamp(unix_micros: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_micros(unix_micros).unwrap()
 }
 
 fn hello(event_id: EventId) -> KnotEnvelope {
@@ -91,7 +91,7 @@ fn hello(event_id: EventId) -> KnotEnvelope {
         ArkSyncActor::Knot {
             hardware_uid: "knot-rpi-1".into(),
         },
-        timestamp(1_780_000_000_000),
+        timestamp(1_780_000_000_000_123),
         KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Hello(KnotHello {
             hardware_uid: "knot-rpi-1".into(),
             capabilities: KnotCapabilities {
@@ -109,7 +109,7 @@ fn hello_ack(event_id: EventId) -> KnotEnvelope {
     EventEnvelope::new_with_id(
         EventId::from_bytes([2; 16]),
         ArkSyncActor::Hub { hub_id: [3; 16] },
-        timestamp(1_780_000_000_100),
+        timestamp(1_780_000_000_100_456),
         KnotMessage::Ack(KnotAck::Hello {
             event_id,
             config: KnotConfig {

@@ -77,7 +77,7 @@ fn measurement(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
         ArkSyncActor::Knot {
             hardware_uid: hardware_uid.to_string(),
         },
-        timestamp(1_780_000_000_000),
+        DateTime::from_timestamp_micros(1_780_000_000_000_123).unwrap(),
         KnotMessage::Con(KnotPayload::Sensor(KnotSensorMessage::Measurements(
             KnotSensorMeasurementBatch {
                 measurements: vec![KnotSensorMeasurement {
@@ -85,7 +85,7 @@ fn measurement(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
                     sensor: sensor_descriptor(),
                     value: 28.8,
                     unit: KnotMeasurementUnit::Celsius,
-                    measured_at: timestamp(1_779_999_999_500),
+                    measured_at: DateTime::from_timestamp_micros(1_779_999_999_500_456).unwrap(),
                 }],
             },
         ))),
@@ -93,13 +93,13 @@ fn measurement(event_id: EventId, hardware_uid: &str) -> KnotEnvelope {
 }
 
 #[test]
-fn measurement_receipt_uses_unix_milliseconds_for_both_timestamps() -> eyre::Result<()> {
+fn measurement_receipt_uses_unix_microseconds_for_both_timestamps() -> eyre::Result<()> {
     let event = measurement(EventId::from_bytes([1; 16]), "knot-1");
     let receipt = serde_json::to_value(&event)?;
     let measurements = &receipt["payload"]["Con"]["Sensor"]["Measurements"]["measurements"];
 
-    assert_eq!(receipt["occurred_at"], 1_780_000_000_000_i64);
-    assert_eq!(measurements[0]["measured_at"], 1_779_999_999_500_i64);
+    assert_eq!(receipt["occurred_at"], 1_780_000_000_000_123_i64);
+    assert_eq!(measurements[0]["measured_at"], 1_779_999_999_500_456_i64);
     assert_eq!(serde_json::from_value::<KnotEnvelope>(receipt)?, event);
     Ok(())
 }
@@ -365,9 +365,9 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     let mut sensor_registry = SensorRegistry::load(&pool).await?;
     let measurement_id = EventId::from_bytes([6; 16]);
     let mut event = measurement(measurement_id, "arksync-local-knot");
-    let first_measured_at = timestamp(1_779_996_000_000);
-    let second_measured_at = timestamp(1_779_996_061_234);
-    let received_at = timestamp(1_780_000_000_100);
+    let first_measured_at = DateTime::from_timestamp_micros(1_779_996_000_000_456).unwrap();
+    let second_measured_at = first_measured_at + chrono::TimeDelta::microseconds(1);
+    let received_at = DateTime::from_timestamp_micros(1_780_000_000_100_789).unwrap();
     let KnotMessage::Con(KnotPayload::Sensor(KnotSensorMessage::Measurements(batch))) =
         &mut event.payload
     else {
@@ -379,11 +379,12 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     batch.measurements.push(later);
     let mut buffer = [0; 512];
     let frame = encode_frame(&event, &mut buffer).expect("encode buffered measurements");
-    let event: KnotEnvelope = decode_frame(frame).expect("decode buffered measurements");
+    let decoded: KnotEnvelope = decode_frame(frame).expect("decode buffered measurements");
+    assert_eq!(decoded, event);
 
     let first = handle_knot_protocol_event(
         &pool,
-        &event,
+        &decoded,
         EventId::from_bytes([7; 16]),
         received_at,
         received_at,
@@ -434,6 +435,7 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     assert_eq!(first.sensor_events[0].occurred_at, first_measured_at);
     assert_eq!(first.sensor_events[1].occurred_at, second_measured_at);
     assert!(duplicate.sensor_events.is_empty());
+    assert_eq!(duplicate.response, first.response);
     assert_eq!(
         timestamps,
         vec![

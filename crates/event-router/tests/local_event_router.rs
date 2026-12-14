@@ -51,7 +51,7 @@ fn sensor_event() -> SensorEventEnvelope {
         TestSource::Knot {
             label: "rtd-knot".to_string(),
         },
-        DateTime::from_timestamp_millis(1_779_840_000_000).unwrap(),
+        DateTime::from_timestamp_micros(1_779_840_000_123_456).unwrap(),
         SensorEvent::SerialSensorPlugged(SerialSensorPlugged {
             metadata: SerialPortMetadata {
                 port_name: "/dev/ttyUSB0".to_string(),

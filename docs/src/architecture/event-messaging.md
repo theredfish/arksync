@@ -36,7 +36,7 @@ Every actor-specific contract uses the common `ArkSyncEnvelope`. The current `Kn
 
 - an `EventId` used for correlation and idempotence;
 - an `ArkSyncActor` source identifying the Hub or the Knot;
-- the time at which the event occurred;
+- an `occurred_at` timestamp in microseconds since the Unix epoch;
 - a `KnotMessage` payload.
 
 The wire frame starts with the `ARK` frame identifier and a protocol version, followed by a Postcard-encoded envelope. Datagram transports can carry this frame directly. Stream transports add their own length delimiter outside the ArkSync frame.
@@ -51,7 +51,7 @@ Frame header (4 bytes)
 Postcard-encoded envelope (32 bytes)
 00 00 00 00 00 00 40 00 80 00 00 00 00 00 00 00 # id: the Hello message's EventId
 01 02 6B 31                                     # source: Knot, UID length 2, "k1"
-00                                              # occurred_at: 0 milliseconds
+00                                              # occurred_at: 0 microseconds
 00 00 00                                        # nested enum tags: Con = 0, Control = 0, Hello = 0
 02 6B 31                                        # Hello.hardware_uid: length 2, "k1"
 00 00 00 00                                     # capabilities: gpio, uart, i2c, EZO = false
@@ -153,9 +153,11 @@ Session handles provide local queue acceptance, not end-to-end delivery confirma
 
 Sensor discovery, provisioning conflicts, provisioning, and measurements use `KnotSensorMessage`. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.
 
-Event envelopes and sensor readings use `chrono::DateTime<Utc>` on both the Hub and the Knot. Host runtimes read the system clock with `Utc::now()`. A `no_std` runtime can use `DateTime::from_timestamp_millis` with Unix time supplied by the device. Serde encodes `occurred_at` and `measured_at` as integer Unix milliseconds in both Postcard frames and the Hub’s JSON receipts.
+Event envelopes and sensor readings use `chrono::DateTime<Utc>` on both the Hub and the Knot. Host runtimes read the system clock with `Utc::now()`. A `no_std` runtime can use `DateTime::from_timestamp_micros` with Unix time supplied by the device.
 
-Each measurement has a `measured_at` timestamp in Unix milliseconds (UTC), which the Knot captures when the sensor read completes. The Hub preserves that timestamp for time-series queries and records its own `received_at` separately. The difference includes time spent in queues and transport as well as any offset between the two clocks.
+The Knot captures `measured_at` when each sensor read completes. A batch can carry readings taken at different times. The Hub stores each reading’s `measured_at` and its own `received_at` in separate PostgreSQL `timestamptz` columns. The difference includes time spent in queues and transport as well as any offset between the two clocks.
+
+Protocol V1 encodes `occurred_at` and `measured_at` as signed 64-bit counts of microseconds since the Unix epoch in Postcard frames and JSON receipts. This matches the resolution of `timestamptz`. The runtimes discard fractions of a microsecond so local delivery, wire transmission and replay preserve the same timestamps.
 
 The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends `Ack::Processed` after commit. When an event ID arrives again, the Hub compares the full decoded envelope with `received_envelope`. A match replays the original `response_envelope` if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave `response_envelope` empty.
 

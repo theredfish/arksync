@@ -41,11 +41,11 @@ mod tests {
     }
 
     #[test]
-    fn postcard_round_trips_event_envelope_at_millisecond_precision() {
+    fn postcard_round_trips_event_envelope_at_microsecond_precision() {
         let event = EventEnvelope::new_with_id(
             EventId::from_bytes([1; 16]),
             "knot:test".to_string(),
-            DateTime::from_timestamp_micros(1_779_840_000_123_456).unwrap(),
+            DateTime::from_timestamp(1_779_840_000, 123_456_789).unwrap(),
             TestEvent::Observed {
                 label: "rtd".to_string(),
             },
@@ -56,7 +56,7 @@ mod tests {
         let decoded: EventEnvelope<TestEvent, String> =
             EventEnvelope::decode_postcard(encoded).unwrap();
 
-        assert_eq!(event.occurred_at, timestamp(1_779_840_000_123));
+        assert_eq!(event.occurred_at.timestamp_subsec_nanos(), 123_456_000);
         assert_eq!(decoded, event);
     }
 

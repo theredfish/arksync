@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 pub struct EventEnvelope<E, S = ()> {
     pub id: EventId,
     pub source: S,
-    /// Constructors keep millisecond precision so local and replayed events agree.
-    #[serde(with = "chrono::serde::ts_milliseconds")]
+    /// Constructors keep microsecond precision so local and replayed events agree.
+    #[serde(with = "chrono::serde::ts_microseconds")]
     pub occurred_at: DateTime<Utc>,
     pub payload: E,
 }
@@ -24,7 +24,7 @@ impl<E, S> EventEnvelope<E, S> {
         Self {
             id,
             source,
-            occurred_at: occurred_at.trunc_subsecs(3),
+            occurred_at: occurred_at.trunc_subsecs(6),
             payload,
         }
     }

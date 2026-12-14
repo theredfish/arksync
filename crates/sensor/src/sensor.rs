@@ -111,7 +111,7 @@ pub trait Sensor: Send + Sync + 'static {
                 // the state of the sensor to Degraded then Unresponsive.
                 match self.read_measurement() {
                     Ok(value) => {
-                        let measured_at = Utc::now().trunc_subsecs(3);
+                        let measured_at = Utc::now().trunc_subsecs(6);
                         self.record_measurement(value);
                         println!("Sensor reading: {value:.3}");
                         if let Some(measurement_tx) = &measurement_tx {

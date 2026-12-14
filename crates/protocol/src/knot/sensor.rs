@@ -45,7 +45,7 @@ pub struct KnotSensorMeasurement {
     pub value: f64,
     pub unit: KnotMeasurementUnit,
     /// Acquisition time from the Knot clock.
-    #[serde(with = "chrono::serde::ts_milliseconds")]
+    #[serde(with = "chrono::serde::ts_microseconds")]
     pub measured_at: DateTime<Utc>,
 }
 
