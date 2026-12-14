@@ -6,10 +6,11 @@ license.workspace = true
 
 [features]
 default = []
-std = ["uuid/std"]
+std = ["chrono/now", "uuid/std"]
 uuid-v4 = ["std", "uuid/v4"]
 
 [dependencies]
+chrono.workspace = true
 uuid = { version = "1", default-features = false }
 
 [lints]

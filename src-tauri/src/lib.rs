@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_hub::SensorTimeSeries;
+use arksync_utils::time::now_utc_micros;
 use chrono::{DateTime, Local, Utc};
 use serde::Serialize;
 use std::{
@@ -173,7 +174,7 @@ fn round_to_tenth(value: f32) -> f32 {
 }
 
 async fn load_latest_time_series(window: Duration, limit: i64) -> Option<SensorTimeSeries> {
-    let window_end = Utc::now();
+    let window_end = now_utc_micros();
     let window_start = window_end - window;
 
     match arksync_hub::load_latest_sensor_time_series(
@@ -209,7 +210,7 @@ fn series_has_live_measurement(series: &SensorTimeSeries) -> bool {
 }
 
 fn timestamp_is_live(timestamp: DateTime<Utc>) -> bool {
-    let now = Utc::now();
+    let now = now_utc_micros();
     (now - TEMPERATURE_LIVE_WINDOW..=now).contains(&timestamp)
 }
 

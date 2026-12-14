@@ -17,7 +17,7 @@ arksync-protocol.workspace = true
 arksync-macros.workspace = true
 arksync-sensor.workspace = true
 arksync-utils = { workspace = true, features = ["std"] }
-chrono = { workspace = true, features = ["now"] }
+chrono.workspace = true
 derive_more = { workspace = true, features = ["display", "from", "from_str", "std"] }
 eyre.workspace = true
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }

@@ -13,7 +13,6 @@ knot-tokio-runtime = [
     "uuid-v4",
     "knot-nostd-runtime",
     "arksync-sensor",
-    "chrono/now",
     "log",
     "tokio/macros",
     "tokio/rt",

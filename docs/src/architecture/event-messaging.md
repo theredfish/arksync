@@ -153,7 +153,7 @@ Session handles provide local queue acceptance, not end-to-end delivery confirma
 
 Sensor discovery, provisioning conflicts, provisioning, and measurements use `KnotSensorMessage`. Measurements are batched at the protocol level even though the current UART runtime emits one measurement per batch.
 
-Event envelopes and sensor readings use `chrono::DateTime<Utc>` on both the Hub and the Knot. Host runtimes read the system clock with `Utc::now()`. A `no_std` runtime can use `DateTime::from_timestamp_micros` with Unix time supplied by the device.
+Event envelopes and sensor readings use `chrono::DateTime<Utc>` on both the Hub and the Knot. Host runtimes read the system clock with `arksync_utils::time::now_utc_micros()`. A `no_std` runtime can use `DateTime::from_timestamp_micros` with Unix time supplied by the device.
 
 The Knot captures `measured_at` when each sensor read completes. A batch can carry readings taken at different times. The Hub stores each reading’s `measured_at` and its own `received_at` in separate PostgreSQL `timestamptz` columns. The difference includes time spent in queues and transport as well as any offset between the two clocks.
 

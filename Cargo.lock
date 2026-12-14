@@ -164,6 +164,7 @@ dependencies = [
  "arksync-actuator",
  "arksync-db",
  "arksync-hub",
+ "arksync-utils",
  "chrono",
  "eyre",
  "log",
@@ -301,6 +302,7 @@ name = "arksync-sensor"
 version = "0.1.0"
 dependencies = [
  "arksync-event-router",
+ "arksync-utils",
  "chrono",
  "critical-section",
  "eyre",
@@ -349,6 +351,7 @@ dependencies = [
 name = "arksync-utils"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "uuid",
 ]
 

@@ -5,7 +5,8 @@
 //! Generic event envelopes shared by event routers and transport adapters.
 
 use crate::EventId;
-use chrono::{DateTime, SubsecRound, Utc};
+use arksync_utils::time::truncate_to_micros;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -24,7 +25,7 @@ impl<E, S> EventEnvelope<E, S> {
         Self {
             id,
             source,
-            occurred_at: occurred_at.trunc_subsecs(6),
+            occurred_at: truncate_to_micros(occurred_at),
             payload,
         }
     }

@@ -12,7 +12,7 @@ use arksync_protocol::knot::{
 };
 use arksync_protocol::ArkSyncActor;
 use arksync_sensor::infrastructure::events::SensorEvent;
-use chrono::{SubsecRound, Utc};
+use arksync_utils::time::now_utc_micros;
 use eyre::{eyre, Result, WrapErr};
 use tokio_util::sync::CancellationToken;
 
@@ -76,7 +76,7 @@ impl HubRuntime {
         loop {
             tokio::select! {
                 Some(event) = sensor_event_rx.recv() => {
-                    let received_at = Utc::now().trunc_subsecs(6);
+                    let received_at = now_utc_micros();
                     maybe_configure_local_demo_actuator(pool, &event, &session_handle, &mut local_demo_configured).await?;
                     hub.handle_sensor_event(event, received_at)
                         .map_err(|error| eyre!("Hub rejected projected sensor event: {error:?}"))?;
@@ -149,7 +149,7 @@ async fn maybe_configure_local_demo_actuator(
         ArkSyncActor::Hub {
             hub_id: *CONFIG.local_hub_id.as_bytes(),
         },
-        Utc::now(),
+        now_utc_micros(),
         KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Configure(config))),
     );
     session

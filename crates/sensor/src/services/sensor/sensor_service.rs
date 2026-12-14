@@ -10,7 +10,7 @@ use crate::infrastructure::events::{
 use crate::sensor::{Sensor, SensorConnection};
 use crate::services::sensor::{detect_unplugged_sensors, healthcheck};
 use arksync_event_router::{EventEnvelope, EventPublisher};
-use chrono::Utc;
+use arksync_utils::time::now_utc_micros;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
@@ -210,7 +210,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(&metadata.serial_number),
             (),
-            Utc::now(),
+            now_utc_micros(),
             SensorEvent::SerialSensorPlugged(SerialSensorPlugged { metadata }),
         ));
     }
@@ -232,7 +232,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             sensor_event_id(device_uid.as_ref()),
             (),
-            Utc::now(),
+            now_utc_micros(),
             SensorEvent::SensorProvisioned(SensorProvisioned {
                 device_uid,
                 sensor: measured_sensor,
@@ -254,7 +254,7 @@ impl<'bus> SensorService<'bus> {
         let _ = event_publisher.publish(EventEnvelope::new_with_id(
             event_id_from_counter(self.event_counter),
             (),
-            Utc::now(),
+            now_utc_micros(),
             SensorEvent::SensorProvisioningConflict(SensorProvisioningConflict {
                 reason,
                 sensor: measured_sensor,
@@ -324,7 +324,7 @@ mod tests {
 
     impl Sensor for MockSensor {
         fn info(&self) -> SensorInfo {
-            let now = Utc::now();
+            let now = now_utc_micros();
 
             SensorInfo {
                 firmware: 1.0,

@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use chrono::Utc;
+use arksync_utils::time::now_utc_micros;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::oneshot;
 use tokio::time::{interval, Duration};
@@ -51,7 +51,7 @@ pub async fn healthcheck(cmd_tx: &Sender<SensorServiceCmd>, shutdown: Cancellati
                     continue;
                 };
 
-                let now = Utc::now();
+                let now = now_utc_micros();
                 let mut sensors_to_remove = Vec::new();
 
                 for (uuid, sensor) in sensors.iter() {

@@ -5,6 +5,7 @@
 use arksync_event_router::{EventHandler, EventId, EventRouter};
 use arksync_protocol::knot::{KnotConfig, KnotEnvelope, KnotMessage, KnotPayload};
 use arksync_protocol::ArkSyncActor;
+use arksync_utils::time::now_utc_micros;
 use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Duration, Instant};
@@ -71,7 +72,7 @@ impl KnotSessionHandle {
             return Err(KnotPublishError::Unsupported(message));
         };
         sender
-            .send((Utc::now(), message))
+            .send((now_utc_micros(), message))
             .await
             .map_err(|mpsc::error::SendError((_, message))| KnotPublishError::Closed(message))
     }
@@ -174,7 +175,7 @@ impl TokioKnotSession {
         shutdown: CancellationToken,
     ) -> Result<(), KnotProtocolRuntimeError> {
         let started_at = Instant::now();
-        self.runtime.start(EventId::new(), Utc::now(), 0)?;
+        self.runtime.start(EventId::new(), now_utc_micros(), 0)?;
         let mut tick = tokio::time::interval(self.tick_interval);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
@@ -198,7 +199,7 @@ impl TokioKnotSession {
                 incoming = self.link.receive() => {
                     let Ok(Some(message)) = incoming else { return Ok(()); };
                     let now_ms = started_at.elapsed().as_millis() as u64;
-                    match self.runtime.receive(&message, EventId::new(), Utc::now(), now_ms) {
+                    match self.runtime.receive(&message, EventId::new(), now_utc_micros(), now_ms) {
                         Ok(()) => {
                             let report = self.events.publish(&message);
                             if report.rejected > 0 {
@@ -215,7 +216,7 @@ impl TokioKnotSession {
                     self.runtime.publish(message, EventId::new(), occurred_at, started_at.elapsed().as_millis() as u64)?;
                 }
                 _ = tick.tick() => {
-                    self.runtime.tick(EventId::new(), Utc::now(), started_at.elapsed().as_millis() as u64)?;
+                    self.runtime.tick(EventId::new(), now_utc_micros(), started_at.elapsed().as_millis() as u64)?;
                 }
             }
         }
