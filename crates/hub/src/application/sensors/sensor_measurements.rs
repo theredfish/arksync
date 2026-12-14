@@ -27,16 +27,16 @@ pub async fn load_sensor_time_series(
     window_end: DateTime<Utc>,
     limit: i64,
 ) -> Result<SensorTimeSeries, HubSensorError> {
-    let measurements = sensor_measurement_store::list_sensor_measurements_since(
+    let measurements = sensor_measurement_store::list_sensor_measurements_in_window(
         executor,
         sensor_id,
         window_start,
+        window_end,
         limit,
     )
     .await?;
     let points = measurements
         .into_iter()
-        .filter(|measurement| measurement.measured_at <= window_end)
         .map(|measurement| SensorMeasurementPoint {
             measured_at: measurement.measured_at,
             value: measurement.value,

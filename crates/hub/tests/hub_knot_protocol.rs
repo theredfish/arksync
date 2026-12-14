@@ -431,6 +431,13 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     assert_eq!(series.points[0].measured_at, first_measured_at);
     assert_eq!(series.points[1].measured_at, second_measured_at);
 
+    // The sample one microsecond beyond the window must not consume the limit.
+    let first_only =
+        arksync_hub::load_latest_sensor_time_series(&pool, first_measured_at, first_measured_at, 1)
+            .await?
+            .unwrap();
+    assert_eq!(first_only.points, series.points[..1]);
+
     assert_eq!(first.sensor_events.len(), 2);
     assert_eq!(first.sensor_events[0].occurred_at, first_measured_at);
     assert_eq!(first.sensor_events[1].occurred_at, second_measured_at);

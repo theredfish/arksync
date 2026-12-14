@@ -64,10 +64,11 @@ pub async fn insert_sensor_measurement(
     Ok(())
 }
 
-pub async fn list_sensor_measurements_since(
+pub async fn list_sensor_measurements_in_window(
     executor: impl PgExecutor<'_>,
     sensor_id: SensorId,
-    since: DateTime<Utc>,
+    window_start: DateTime<Utc>,
+    window_end: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<SensorMeasurement>, SensorMeasurementStoreError> {
     let measurements = sqlx::query_as::<_, SensorMeasurementRecord>(
@@ -85,15 +86,16 @@ pub async fn list_sensor_measurements_since(
                 received_at
             from sensor_measurements
             where sensor_id = $1
-                and measured_at >= $2
+                and measured_at between $2 and $3
             order by measured_at desc
-            limit $3
+            limit $4
         ) recent_measurements
         order by measured_at asc
         "#,
     )
     .bind(sensor_id.uuid_v4())
-    .bind(since)
+    .bind(window_start)
+    .bind(window_end)
     .bind(limit)
     .fetch_all(executor)
     .await?;
