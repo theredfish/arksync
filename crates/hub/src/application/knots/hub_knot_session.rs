@@ -23,7 +23,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::application::{handle_knot_protocol_event, KnotProtocolEventResult, SensorRegistry};
 use crate::config::CONFIG;
-use crate::infrastructure::store::knot::insert_knot_config_delivery;
+use crate::infrastructure::store::knot_store;
 
 const PENDING_RESPONSE_CAPACITY: usize = 100;
 const DATABASE_OPERATION_TIMEOUT: Duration = Duration::from_secs(5);
@@ -71,7 +71,7 @@ impl HubKnotSessionHandle {
             })?;
         let registered = tokio::time::timeout(
             DATABASE_OPERATION_TIMEOUT,
-            insert_knot_config_delivery(&self.pool, message.id, config),
+            knot_store::insert_knot_config_delivery(&self.pool, message.id, config),
         )
         .await??;
         if !registered {

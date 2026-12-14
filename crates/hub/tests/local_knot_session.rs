@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventHandlerError, EventId};
-use arksync_hub::infrastructure::store::knot as knot_store;
+use arksync_hub::infrastructure::store::knot_store;
 use arksync_hub::KnotConfigStatus;
 use arksync_hub::{
     knot_protocol_config_for_hardware_uid, list_knots, setup_local_station, HubKnotSession,

@@ -4,7 +4,7 @@
 
 use crate::config::CONFIG;
 use crate::domain::{KnotRole, KnotStatus, NewHub, NewKnot, User};
-use crate::infrastructure::store::{hub as hub_store, knot as knot_store};
+use crate::infrastructure::store::{hub as hub_store, knot_store};
 use sqlx::PgTransaction;
 
 pub async fn setup_local_station(txn: &mut PgTransaction<'_>) -> Result<(), sqlx::Error> {

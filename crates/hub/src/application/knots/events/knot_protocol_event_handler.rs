@@ -16,7 +16,7 @@ use crate::application::{handle_actuator_runtime_event, register_knot_hello, Hub
 use crate::application::{HubSensorEventEnvelope, SensorRegistry};
 use crate::config::CONFIG;
 use crate::infrastructure::store::{
-    claim_knot_message, knot as knot_store, save_knot_message_response, KnotMessageClaim,
+    claim_knot_message, knot_store, save_knot_message_response, KnotMessageClaim,
 };
 
 use super::knot_sensor_protocol::{handle_knot_sensor_protocol, InvalidSensorPayload};

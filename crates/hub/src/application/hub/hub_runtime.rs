@@ -21,7 +21,7 @@ use crate::application::{
     HubKnotSession, HubKnotSessionHandle, HubSensorEventEnvelope, HubService,
 };
 use crate::config::CONFIG;
-use crate::infrastructure::store::knot as knot_store;
+use crate::infrastructure::store::knot_store;
 
 /// Host runtime for the local Hub and its in-process Knot.
 ///

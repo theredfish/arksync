@@ -23,7 +23,7 @@ use crate::application::{
     SensorRegistry,
 };
 use crate::domain::{Knot, SensorId};
-use crate::infrastructure::store::knot as knot_store;
+use crate::infrastructure::store::knot_store;
 
 pub(super) async fn handle_knot_sensor_protocol(
     txn: &mut PgTransaction<'_>,

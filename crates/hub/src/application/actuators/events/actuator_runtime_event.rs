@@ -4,7 +4,7 @@
 
 use crate::application::HubActuatorError;
 use crate::domain::ActuatorId;
-use crate::infrastructure::store::{actuators, knot, ActuatorStoreError, KnotStoreError};
+use crate::infrastructure::store::{actuators, knot_store, ActuatorStoreError, KnotStoreError};
 use arksync_protocol::knot::KnotActuatorMessage;
 use sqlx::PgTransaction;
 
@@ -13,7 +13,7 @@ pub(crate) async fn handle_actuator_runtime_event(
     hardware_uid: &str,
     event: &KnotActuatorMessage,
 ) -> Result<(), HubActuatorError> {
-    let knot = match knot::station_knot_by_hardware_uid(&mut **txn, hardware_uid).await {
+    let knot = match knot_store::station_knot_by_hardware_uid(&mut **txn, hardware_uid).await {
         Ok(knot) => knot,
         Err(KnotStoreError::NotFound) => return Err(HubActuatorError::InvalidReport),
         Err(error) => return Err(error.into()),

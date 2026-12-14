@@ -8,7 +8,7 @@ use crate::domain::{
     ActuatorRule, GpioActuatorConnection, RelayActuator, SensorId,
 };
 use crate::infrastructure::store::{
-    actuators as actuator_store, knot as knot_store, sensors as sensor_store, ActuatorStoreError,
+    actuators as actuator_store, knot_store, sensors as sensor_store, ActuatorStoreError,
 };
 use arksync_knot::domain::KnotId;
 use arksync_protocol::knot::{

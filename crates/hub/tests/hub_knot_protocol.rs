@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventId};
-use arksync_hub::infrastructure::store::knot as knot_store;
+use arksync_hub::infrastructure::store::knot_store;
 use arksync_hub::KnotConfigStatus;
 use arksync_hub::{
     ensure_local_demo_temperature_relay_rule, handle_knot_protocol_event,
