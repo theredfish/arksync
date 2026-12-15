@@ -38,7 +38,7 @@ pub async fn list_actuators(
         r#"
         select
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
             kind,
@@ -61,15 +61,15 @@ pub async fn list_actuators(
     actuators.into_iter().map(Actuator::try_from).collect()
 }
 
-pub async fn list_actuators_by_station_knot_id(
+pub async fn list_actuators_by_knot_id(
     executor: impl PgExecutor<'_>,
-    station_knot_id: KnotId,
+    knot_id: KnotId,
 ) -> Result<Vec<Actuator>, ActuatorStoreError> {
     let actuators = sqlx::query_as::<_, ActuatorRecord>(
         r#"
         select
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
             kind,
@@ -83,27 +83,27 @@ pub async fn list_actuators_by_station_knot_id(
             channels,
             model
         from actuators
-        where station_knot_id = $1
+        where knot_id = $1
             and deleted_at is null
         "#,
     )
-    .bind(station_knot_id.uuid_v4())
+    .bind(knot_id.uuid_v4())
     .fetch_all(executor)
     .await?;
 
     actuators.into_iter().map(Actuator::try_from).collect()
 }
 
-pub async fn actuator_by_station_knot_id_and_device_uid(
+pub async fn actuator_by_knot_id_and_device_uid(
     executor: impl PgExecutor<'_>,
-    station_knot_id: KnotId,
+    knot_id: KnotId,
     device_uid: &str,
 ) -> Result<Actuator, ActuatorStoreError> {
     let actuator = sqlx::query_as::<_, ActuatorRecord>(
         r#"
         select
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
             kind,
@@ -117,12 +117,12 @@ pub async fn actuator_by_station_knot_id_and_device_uid(
             channels,
             model
         from actuators
-        where station_knot_id = $1
+        where knot_id = $1
             and device_uid = $2
             and deleted_at is null
         "#,
     )
-    .bind(station_knot_id.uuid_v4())
+    .bind(knot_id.uuid_v4())
     .bind(device_uid)
     .fetch_optional(executor)
     .await?;
@@ -137,7 +137,7 @@ pub async fn insert_relay_actuator(
     let inserted = sqlx::query_as::<_, ActuatorRecord>(
         r#"
         insert into actuators (
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
             kind,
@@ -168,7 +168,7 @@ pub async fn insert_relay_actuator(
         )
         returning
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
             kind,
@@ -183,7 +183,7 @@ pub async fn insert_relay_actuator(
             model
         "#,
     )
-    .bind(actuator.station_knot_id.uuid_v4())
+    .bind(actuator.knot_id.uuid_v4())
     .bind(&actuator.device_uid)
     .bind(&actuator.display_name)
     .bind(actuator.backend)
@@ -202,7 +202,7 @@ pub async fn insert_relay_actuator(
 
 pub async fn update_actuator_runtime_status(
     executor: impl PgExecutor<'_>,
-    station_knot_id: KnotId,
+    knot_id: KnotId,
     actuator_id: ActuatorId,
     config_version: i64,
     enabled: bool,
@@ -214,11 +214,11 @@ pub async fn update_actuator_runtime_status(
                 when $4 then 'active'::actuator_status
                 else 'disabled'::actuator_status
             end
-        where station_knot_id = $1 and id = $2
+        where knot_id = $1 and id = $2
             and config_version = $3 and deleted_at is null
         "#,
     )
-    .bind(station_knot_id.uuid_v4())
+    .bind(knot_id.uuid_v4())
     .bind(actuator_id.uuid_v4())
     .bind(config_version)
     .bind(enabled)

@@ -69,16 +69,16 @@ pub async fn insert_sensor(
 pub(crate) async fn find_or_insert_plugged_sensor(
     txn: &mut PgTransaction<'_>,
     registry: &SensorRegistry,
-    station_knot_id: KnotId,
+    knot_id: KnotId,
     device_uid: &DeviceUid,
     sensor: &MeasuredSensor,
 ) -> Result<SensorId, HubSensorError> {
-    if let Some(id) = find_sensor_id(&mut **txn, registry, station_knot_id, device_uid).await? {
+    if let Some(id) = find_sensor_id(&mut **txn, registry, knot_id, device_uid).await? {
         return Ok(id);
     }
 
     let plugged_sensor = PluggedSensor {
-        station_knot_id,
+        knot_id,
         device_uid: device_uid.clone(),
         kind: sensor.kind,
         connection: sensor.connection.clone(),
@@ -91,19 +91,15 @@ pub(crate) async fn find_or_insert_plugged_sensor(
 async fn find_sensor_id(
     executor: impl PgExecutor<'_>,
     registry: &SensorRegistry,
-    station_knot_id: KnotId,
+    knot_id: KnotId,
     device_uid: &DeviceUid,
 ) -> Result<Option<SensorId>, HubSensorError> {
-    if let Some(id) = registry.sensor_id(station_knot_id, device_uid.as_ref()) {
+    if let Some(id) = registry.sensor_id(knot_id, device_uid.as_ref()) {
         return Ok(Some(id));
     }
 
-    match sensor_store::sensor_by_station_knot_id_and_device_uid(
-        executor,
-        station_knot_id,
-        device_uid.as_ref(),
-    )
-    .await
+    match sensor_store::sensor_by_knot_id_and_device_uid(executor, knot_id, device_uid.as_ref())
+        .await
     {
         Ok(sensor) => Ok(Some(sensor.id)),
         Err(SensorStoreError::NotFound) => Ok(None),

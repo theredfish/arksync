@@ -40,15 +40,15 @@ pub async fn knot_protocol_config_for_hardware_uid(
     txn: &mut PgTransaction<'_>,
     hardware_uid: &str,
 ) -> Result<KnotConfig, HubActuatorError> {
-    let knot = knot_store::station_knot_by_hardware_uid(&mut **txn, hardware_uid).await?;
-    let actuators = actuator_store::list_actuators_by_station_knot_id(&mut **txn, knot.id).await?;
+    let knot = knot_store::knot_by_hardware_uid(&mut **txn, hardware_uid).await?;
+    let actuators = actuator_store::list_actuators_by_knot_id(&mut **txn, knot.id).await?;
     let actuator_rules =
         actuator_store::list_actuator_rules_by_actuator_ids(&mut **txn, &actuator_ids(&actuators))
             .await?;
     let sensor_bindings = sensor_store::list_sensors(&mut **txn)
         .await?
         .into_iter()
-        .filter(|sensor| sensor.station_knot_id == knot.id)
+        .filter(|sensor| sensor.knot_id == knot.id)
         .map(|sensor| KnotSensorBinding {
             sensor_id: *sensor.id.as_bytes(),
             device_uid: sensor.device_uid,
@@ -77,10 +77,10 @@ pub async fn knot_protocol_config_for_hardware_uid(
 
 pub async fn ensure_local_demo_temperature_relay_rule(
     txn: &mut PgTransaction<'_>,
-    station_knot_id: KnotId,
+    knot_id: KnotId,
     sensor_id: SensorId,
 ) -> Result<Actuator, HubActuatorError> {
-    let actuator = ensure_local_demo_relay_actuator(txn, station_knot_id).await?;
+    let actuator = ensure_local_demo_relay_actuator(txn, knot_id).await?;
 
     ensure_local_demo_relay_rule(txn, actuator.id, sensor_id).await?;
 
@@ -131,11 +131,11 @@ fn actuator_rule_to_protocol(rule: &ActuatorRule) -> KnotActuatorRule {
 
 async fn ensure_local_demo_relay_actuator(
     txn: &mut PgTransaction<'_>,
-    station_knot_id: KnotId,
+    knot_id: KnotId,
 ) -> Result<Actuator, HubActuatorError> {
-    match actuator_store::actuator_by_station_knot_id_and_device_uid(
+    match actuator_store::actuator_by_knot_id_and_device_uid(
         &mut **txn,
-        station_knot_id,
+        knot_id,
         LOCAL_DEMO_RELAY_DEVICE_UID,
     )
     .await
@@ -146,7 +146,7 @@ async fn ensure_local_demo_relay_actuator(
     }
 
     let actuator = RelayActuator {
-        station_knot_id,
+        knot_id,
         device_uid: LOCAL_DEMO_RELAY_DEVICE_UID.to_string(),
         display_name: Some(LOCAL_DEMO_RELAY_DISPLAY_NAME.to_string()),
         backend: ActuatorBackend::LinuxGpiod,

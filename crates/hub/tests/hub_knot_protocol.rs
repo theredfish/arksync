@@ -128,10 +128,10 @@ async fn duplicate_hello_registers_one_knot_and_returns_correlated_ack(
     .response
     .expect("Hello must produce a response");
     // Simulate a new session after the desired configuration has changed.
-    let knot = knot_store::station_knot_by_hardware_uid(&pool, hardware_uid)
+    let knot = knot_store::knot_by_hardware_uid(&pool, hardware_uid)
         .await
         .map_err(|error| eyre::eyre!("{error:?}"))?;
-    knot_store::increment_station_knot_config_version(&pool, knot.id)
+    knot_store::increment_knot_config_version(&pool, knot.id)
         .await
         .map_err(|error| eyre::eyre!("{error:?}"))?;
     sensor_registry = SensorRegistry::load(&pool).await?;
@@ -340,7 +340,7 @@ async fn measurement_reuses_provisioned_sensor_even_with_an_empty_registry(
     let sensor = &sensors[0];
     assert_eq!(sensor.device_uid, DEVICE_UID);
     assert_eq!(
-        registry.sensor_id(sensor.station_knot_id, DEVICE_UID),
+        registry.sensor_id(sensor.knot_id, DEVICE_UID),
         Some(sensor.id)
     );
 
@@ -520,10 +520,10 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     let uid = "versioned-knot";
     let v1 = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
     let other_v1 = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
-    let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
+    let record = knot_store::knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
-    knot_store::increment_station_knot_config_version(&pool, record.id)
+    knot_store::increment_knot_config_version(&pool, record.id)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     let v2 = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
@@ -532,7 +532,7 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     // Version 1 can finish while 2 is pending, without claiming 2 is applied.
     let event = applied(uid, &v1, 1);
     assert_processed(&process(&pool, &mut registry, &event).await?, &event);
-    let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
+    let record = knot_store::knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     assert_eq!(record.cfg_version, Some(1));
@@ -577,7 +577,7 @@ async fn configuration_results_are_correlated_and_never_regress_state(
                 .await?;
         assert_eq!(receipts, 0);
     }
-    let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
+    let record = knot_store::knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     assert_eq!(record.desired_cfg_version, 2);
@@ -594,13 +594,13 @@ async fn configuration_results_are_correlated_and_never_regress_state(
     process(&pool, &mut registry, &applied(uid, &reconnect, 2)).await?;
 
     // A rejected new version retains the last successfully applied version.
-    knot_store::increment_station_knot_config_version(&pool, record.id)
+    knot_store::increment_knot_config_version(&pool, record.id)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     let v3 = process(&pool, &mut registry, &hello(EventId::new(), uid)).await?;
     let event = rejected(uid, &v3, 3);
     assert_processed(&process(&pool, &mut registry, &event).await?, &event);
-    let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
+    let record = knot_store::knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     assert_eq!(record.cfg_version, Some(2));
@@ -626,7 +626,7 @@ async fn startup_preserves_configuration_version_and_application_state(
     assert_eq!(local.desired_cfg_version, 1);
     assert_eq!(local.desired_cfg_status, KnotConfigStatus::Pending);
     let mut registry = SensorRegistry::load(&pool).await?;
-    knot_store::increment_station_knot_config_version(&pool, local.id)
+    knot_store::increment_knot_config_version(&pool, local.id)
         .await
         .map_err(|e| eyre::eyre!("{e:?}"))?;
     let command = process(
@@ -643,7 +643,7 @@ async fn startup_preserves_configuration_version_and_application_state(
     .await?;
     for expected_status in [KnotConfigStatus::Applied, KnotConfigStatus::Rejected] {
         if expected_status == KnotConfigStatus::Rejected {
-            knot_store::increment_station_knot_config_version(&pool, local.id)
+            knot_store::increment_knot_config_version(&pool, local.id)
                 .await
                 .map_err(|e| eyre::eyre!("{e:?}"))?;
             let command = process(
@@ -659,13 +659,13 @@ async fn startup_preserves_configuration_version_and_application_state(
             )
             .await?;
         }
-        let before = knot_store::station_knot_by_hardware_uid(&pool, &local.hardware_uid)
+        let before = knot_store::knot_by_hardware_uid(&pool, &local.hardware_uid)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
         let mut txn = pool.begin().await?;
         setup_local_station(&mut txn).await?;
         txn.commit().await?;
-        let after = knot_store::station_knot_by_hardware_uid(&pool, &local.hardware_uid)
+        let after = knot_store::knot_by_hardware_uid(&pool, &local.hardware_uid)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
         assert_eq!(after.desired_cfg_version, before.desired_cfg_version);
@@ -933,7 +933,7 @@ async fn configure_ack_commits_its_result_without_producing_another_ack(
             "an ACK must never be acknowledged"
         );
     }
-    let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
+    let record = knot_store::knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|error| eyre::eyre!("{error:?}"))?;
     assert_eq!(record.cfg_version, Some(1));
@@ -974,9 +974,8 @@ async fn actuator_reports_are_scoped_to_the_knot_and_replayed_without_overwritin
     let sensor = list_sensors(&pool).await?.pop().unwrap();
     let mut txn = pool.begin().await?;
     let relay =
-        ensure_local_demo_temperature_relay_rule(&mut txn, sensor.station_knot_id, sensor.id)
-            .await?;
-    knot_store::increment_station_knot_config_version(&mut *txn, sensor.station_knot_id).await?;
+        ensure_local_demo_temperature_relay_rule(&mut txn, sensor.knot_id, sensor.id).await?;
+    knot_store::increment_knot_config_version(&mut *txn, sensor.knot_id).await?;
     let config = knot_protocol_config_for_hardware_uid(&mut txn, uid).await?;
     txn.commit().await?;
     assert_eq!(config.sensor_bindings[0].sensor_id, *sensor.id.as_bytes());
@@ -1040,7 +1039,7 @@ async fn invalid_gpio_pins_cannot_become_relay_settings(
     setup_local_station(&mut txn).await?;
     let knot = list_knots(&mut *txn).await?.pop().unwrap();
     let id: arksync_utils::uuid::Uuid = sqlx::query_scalar(
-        "insert into actuators (station_knot_id, device_uid, kind, backend, protocol)
+        "insert into actuators (knot_id, device_uid, kind, backend, protocol)
          values ($1, 'bad-relay', 'relay', 'linux_gpiod', 'gpio') returning id",
     )
     .bind(knot.id.uuid_v4())

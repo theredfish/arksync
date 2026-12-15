@@ -11,7 +11,7 @@ use sqlx::PgExecutor;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct SensorIdentityKey {
-    station_knot_id: KnotId,
+    knot_id: KnotId,
     device_uid: String,
 }
 
@@ -28,7 +28,7 @@ impl SensorRegistry {
             .map(|sensor| {
                 (
                     SensorIdentityKey {
-                        station_knot_id: sensor.station_knot_id,
+                        knot_id: sensor.knot_id,
                         device_uid: sensor.device_uid,
                     },
                     sensor.id,
@@ -41,24 +41,19 @@ impl SensorRegistry {
         })
     }
 
-    pub fn sensor_id(&self, station_knot_id: KnotId, device_uid: &str) -> Option<SensorId> {
+    pub fn sensor_id(&self, knot_id: KnotId, device_uid: &str) -> Option<SensorId> {
         self.sensors_by_device_uid
             .get(&SensorIdentityKey {
-                station_knot_id,
+                knot_id,
                 device_uid: device_uid.to_string(),
             })
             .copied()
     }
 
-    pub fn remember_sensor(
-        &mut self,
-        station_knot_id: KnotId,
-        device_uid: String,
-        sensor_id: SensorId,
-    ) {
+    pub fn remember_sensor(&mut self, knot_id: KnotId, device_uid: String, sensor_id: SensorId) {
         self.sensors_by_device_uid.insert(
             SensorIdentityKey {
-                station_knot_id,
+                knot_id,
                 device_uid,
             },
             sensor_id,

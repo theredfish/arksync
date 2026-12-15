@@ -16,14 +16,14 @@ pub enum KnotConfigStatus {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
-#[sqlx(type_name = "station_knot_role", rename_all = "snake_case")]
+#[sqlx(type_name = "knot_role", rename_all = "snake_case")]
 pub enum KnotRole {
     LocalHub,
     RemoteKnot,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
-#[sqlx(type_name = "station_knot_status", rename_all = "snake_case")]
+#[sqlx(type_name = "knot_status", rename_all = "snake_case")]
 pub enum KnotStatus {
     Awake,
     Sleeping,

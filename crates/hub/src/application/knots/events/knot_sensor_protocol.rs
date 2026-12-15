@@ -34,7 +34,7 @@ pub(super) async fn handle_knot_sensor_protocol(
     received_at: DateTime<Utc>,
     sensor_registry: &SensorRegistry,
 ) -> Result<SensorProtocolEffects> {
-    let knot = knot_store::station_knot_by_hardware_uid(&mut **txn, hardware_uid)
+    let knot = knot_store::knot_by_hardware_uid(&mut **txn, hardware_uid)
         .await
         .map_err(|error| match error {
             knot_store::KnotStoreError::NotFound => eyre::Report::new(InvalidSensorPayload),

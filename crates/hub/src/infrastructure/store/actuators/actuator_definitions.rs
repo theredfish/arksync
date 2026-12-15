@@ -13,7 +13,7 @@ use sqlx::FromRow;
 #[derive(Clone, Debug, FromRow)]
 pub(super) struct ActuatorRecord {
     pub id: Uuid,
-    pub station_knot_id: Uuid,
+    pub knot_id: Uuid,
     pub device_uid: String,
     pub display_name: Option<String>,
     pub kind: ActuatorKind,
@@ -45,7 +45,7 @@ impl TryFrom<ActuatorRecord> for Actuator {
 
         Ok(Self {
             id: record.id.into(),
-            station_knot_id: record.station_knot_id.into(),
+            knot_id: record.knot_id.into(),
             device_uid: record.device_uid,
             display_name: record.display_name,
             kind: record.kind,

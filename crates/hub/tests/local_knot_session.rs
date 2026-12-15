@@ -125,7 +125,7 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
 
             if round == 0 {
                 let mut txn = pool.begin().await?;
-                knot_store::increment_station_knot_config_version(&mut *txn, registered.id)
+                knot_store::increment_knot_config_version(&mut *txn, registered.id)
                     .await.map_err(|error| eyre::eyre!("config version: {error:?}"))?;
                 let config = knot_protocol_config_for_hardware_uid(&mut txn, hardware_uid).await?;
                 txn.commit().await?;
@@ -135,7 +135,7 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
                 next_event(&mut hub_events, |event| matches!(event.payload,
                     KnotMessage::Ack(KnotAck::ConfigApplied { event_id, config_version: 2 })
                         if event_id == configure_id)).await;
-                let stored = knot_store::station_knot_by_hardware_uid(&pool, hardware_uid).await
+                let stored = knot_store::knot_by_hardware_uid(&pool, hardware_uid).await
                     .map_err(|error| eyre::eyre!("{error:?}"))?;
                 assert_eq!(stored.cfg_version, Some(2));
 
@@ -309,11 +309,11 @@ async fn configure_ack_bypasses_a_full_outbox_and_replays_after_loss(
         let hello_ack = hub_peer.receive().await.unwrap().unwrap();
         knot_peer.send(hello_ack.clone()).await.unwrap();
         let first_confirmation = knot_peer.receive().await.unwrap().unwrap();
-        let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
+        let record = knot_store::knot_by_hardware_uid(&pool, uid)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
         let mut txn = pool.begin().await?;
-        knot_store::increment_station_knot_config_version(&mut *txn, record.id)
+        knot_store::increment_knot_config_version(&mut *txn, record.id)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
         let config = knot_protocol_config_for_hardware_uid(&mut txn, uid).await?;
@@ -400,7 +400,7 @@ async fn configure_ack_bypasses_a_full_outbox_and_replays_after_loss(
                 state.pending_messages == 0 && state.config.as_ref().is_some_and(|c| c.version == 2)
             })
             .await?;
-        let record = knot_store::station_knot_by_hardware_uid(&pool, uid)
+        let record = knot_store::knot_by_hardware_uid(&pool, uid)
             .await
             .map_err(|e| eyre::eyre!("{e:?}"))?;
         assert_eq!(record.cfg_version, Some(2));
@@ -515,7 +515,7 @@ async fn cancellation_during_sql_rolls_back_configuration_confirmation(
         .unwrap();
         let hello_ack = peer.receive().await.unwrap().unwrap();
         let mut lock = pool.begin().await?;
-        sqlx::query("select id from station_knots where hardware_uid = $1 for update")
+        sqlx::query("select id from knots where hardware_uid = $1 for update")
             .bind(uid)
             .fetch_one(&mut *lock)
             .await?;

@@ -44,7 +44,7 @@ pub async fn handle_knot_protocol_event(
     };
     let payload = event.payload.payload();
     if let Some(KnotPayload::Control(KnotControlMessage::Heartbeat)) = payload {
-        return match knot_store::station_knot_by_hardware_uid(pool, hardware_uid).await {
+        return match knot_store::knot_by_hardware_uid(pool, hardware_uid).await {
             Ok(_) => Ok(accepted(event, response_event_id, responded_at)),
             Err(knot_store::KnotStoreError::NotFound) => {
                 Ok(reject(KnotRejectionReason::InvalidPayload))

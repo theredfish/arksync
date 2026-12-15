@@ -21,11 +21,11 @@ pub async fn insert_knot_config_delivery(
     };
     let result = sqlx::query(
         r#"
-        insert into knot_config_deliveries (event_id, station_knot_id, config)
-        select $1, id, $4 from station_knots
+        insert into knot_config_deliveries (event_id, knot_id, config)
+        select $1, id, $4 from knots
         where id = $2 and desired_cfg_version = $3 and deleted_at is null
         on conflict (event_id) do update set event_id = excluded.event_id
-        where knot_config_deliveries.station_knot_id = excluded.station_knot_id
+        where knot_config_deliveries.knot_id = excluded.knot_id
           and knot_config_deliveries.config = excluded.config
         "#,
     )
@@ -40,7 +40,7 @@ pub async fn insert_knot_config_delivery(
 
 #[derive(sqlx::FromRow)]
 struct ConfigDelivery {
-    station_knot_id: Uuid,
+    knot_id: Uuid,
     config_version: i64,
     status: KnotConfigStatus,
     error: Option<String>,
@@ -57,9 +57,9 @@ pub async fn settle_knot_config_delivery(
 ) -> Result<bool, sqlx::Error> {
     let delivery: Option<ConfigDelivery> = sqlx::query_as(
         r#"
-        select d.station_knot_id, (d.config ->> 'version')::bigint as config_version, d.status, d.error
+        select d.knot_id, (d.config ->> 'version')::bigint as config_version, d.status, d.error
         from knot_config_deliveries d
-        join station_knots k on k.id = d.station_knot_id
+        join knots k on k.id = d.knot_id
         where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null
         for update of d
         "#,
@@ -90,7 +90,7 @@ pub async fn settle_knot_config_delivery(
         .await?;
     sqlx::query(
         r#"
-        update station_knots
+        update knots
         set cfg_version = case when $3 = 'applied' then $2 else cfg_version end,
             desired_cfg_status = case when desired_cfg_version = $2 then $3 else desired_cfg_status end,
             desired_cfg_error = case when desired_cfg_version = $2 then $4 else desired_cfg_error end
@@ -100,7 +100,7 @@ pub async fn settle_knot_config_delivery(
           and deleted_at is null
         "#,
     )
-    .bind(delivery.station_knot_id)
+    .bind(delivery.knot_id)
     .bind(delivery.config_version)
     .bind(status)
     .bind(rejection)
@@ -119,7 +119,7 @@ pub async fn knot_config_delivery_version(
         r#"
         select (d.config ->> 'version')::bigint
         from knot_config_deliveries d
-        join station_knots k on k.id = d.station_knot_id
+        join knots k on k.id = d.knot_id
         where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null
         "#,
     )

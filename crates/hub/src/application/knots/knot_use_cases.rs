@@ -11,18 +11,18 @@ use arksync_utils::uuid::new_v4;
 use sqlx::{PgExecutor, PgTransaction};
 
 pub async fn list_knots(executor: impl PgExecutor<'_>) -> Result<Vec<Knot>, HubKnotError> {
-    Ok(knot_store::list_station_knots(executor).await?)
+    Ok(knot_store::list_knots(executor).await?)
 }
 
 pub async fn register_knot_hello(
     txn: &mut PgTransaction<'_>,
     hello: &ProtocolKnotHello,
 ) -> Result<ProtocolKnotConfig, HubKnotError> {
-    ensure_station_knot_for_hardware_uid(txn, &hello.hardware_uid).await?;
+    ensure_knot_for_hardware_uid(txn, &hello.hardware_uid).await?;
     Ok(knot_protocol_config_for_hardware_uid(txn, &hello.hardware_uid).await?)
 }
 
-async fn ensure_station_knot_for_hardware_uid(
+async fn ensure_knot_for_hardware_uid(
     txn: &mut PgTransaction<'_>,
     hardware_uid: &str,
 ) -> Result<Knot, HubKnotError> {
@@ -40,7 +40,7 @@ async fn ensure_station_knot_for_hardware_uid(
         status: KnotStatus::Awake,
     };
 
-    Ok(knot_store::find_or_insert_station_knot_by_hardware_uid(txn, &knot).await?)
+    Ok(knot_store::find_or_insert_knot_by_hardware_uid(txn, &knot).await?)
 }
 
 fn default_knot_name(hardware_uid: &str) -> String {
