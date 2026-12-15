@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-2bad7520.js";
+            window.path_to_searchindex_js = "../searchindex-4b80641b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-736c1d48.js"></script>
@@ -184,9 +184,9 @@
 <p>ArkSync defines versioned communication contracts between its actors. The currently implemented contract connects a Hub and a Knot, regardless of whether the Knot runs in the Hub process or on remote embedded hardware. These contracts are independent from Tokio, Embassy, MQTT, LoRa, Zenoh, and PostgreSQL.</p>
 <p>Confirmable messages use <strong>at-least-once delivery</strong> while their session remains alive; non-confirmable messages are sent once without confirmation. PostgreSQL remains the durable source of truth for station state. ArkSync stores processing receipts and replies for idempotence, but it does not use event sourcing.</p>
 <h2 id="responsibilities"><a class="header" href="#responsibilities">Responsibilities</a></h2>
-<p>Messaging is split across four boundaries:</p>
 <ul>
-<li><code>arksync-event-router</code> owns generic event envelopes, identifiers, Postcard helpers, and synchronous in-process routing.</li>
+<li><code>arksync-event-router</code> owns generic event envelopes, event IDs, Postcard helpers, and synchronous in-process routing.</li>
+<li><code>arksync-ids</code> defines the typed UUIDs for Hubs, Knots, sensors, actuators and actuator rules. Postcard encodes each ID in 16 bytes. Hardware UIDs remain strings.</li>
 <li><code>arksync-protocol</code> owns the versioned, transport-independent wire contracts exchanged between ArkSync actors. The current Hub/Knot contract is scoped under <code>arksync_protocol::knot</code> so future actor-specific contracts can evolve without flattening every message into one global enum.</li>
 <li><code>arksync-knot</code> owns the portable Knot protocol state machine, its bounded outbox, and runtime-specific link adapters.</li>
 <li><code>arksync-hub</code> owns message processing, transaction boundaries, durable receipts, and local or remote link orchestration.</li>
@@ -235,7 +235,7 @@ Postcard-encoded envelope (32 bytes)
 <tbody>
 <tr><td><code>Con(Control(...))</code> or <code>Con(Sensor(...))</code></td><td>Retain and retry the same envelope until confirmed or terminally rejected.</td><td>Return an ACK after processing, optionally carrying the business result.</td></tr>
 <tr><td><code>Non(Control(...))</code> or <code>Non(Sensor(...))</code></td><td>Send once; retain locally only while the transport is full.</td><td>Process without an ACK or response.</td></tr>
-<tr><td><code>Ack(...)</code></td><td>Send once; replay when its original CON is received again.</td><td>Consume the correlated result without acknowledging it.</td></tr>
+<tr><td><code>Ack(...)</code></td><td>Send once; replay when its original CON is received again.</td><td>Match the result to the original CON by event ID. An ACK never requires another ACK.</td></tr>
 </tbody>
 </table>
 </div>
@@ -311,7 +311,7 @@ Postcard-encoded envelope (32 bytes)
 <p>The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends <code>Ack::Processed</code> after commit. When an event ID arrives again, the Hub compares the full decoded envelope with <code>received_envelope</code>. A match replays the original <code>response_envelope</code> if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave <code>response_envelope</code> empty.</p>
 <p>An invalid sensor identity or non-finite measurement produces <code>Ack::Rejected(InvalidPayload)</code> for a CON. The whole batch rolls back, including its receipt and sensor registrations; the registry cache changes only after commit. Database failures remain retryable and produce no ACK.</p>
 <h2 id="actuator-messages"><a class="header" href="#actuator-messages">Actuator Messages</a></h2>
-<p>The Hub includes actuator settings, rules, and sensor bindings in <code>KnotConfig</code>. The Knot maps that configuration to its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.</p>
+<p>The Hub includes actuator settings, rules, and sensor bindings in <code>KnotConfig</code>. The Hub uses the actuator’s <code>ActuatorId</code> as <code>config_id</code> and tracks revisions with <code>version</code>. A rule and its sensor binding share the same <code>SensorId</code>. The Knot maps that configuration to its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.</p>
 <p><code>KnotActuatorMessage::ConfigApplied</code> and <code>ConfigRejected</code> describe one actuator. They are separate from the control messages that confirm the whole Knot configuration. <code>StateChanged</code> reports a rule decision. Only feedback from a driver could confirm the physical relay state.</p>
 <p><code>RuntimeStatus</code> carries the enabled state and revision of each actuator. The Hub updates only actuators belonging to the reporting Knot at the stored revision. It commits the entire snapshot with the receipt before acknowledging it. A duplicate replays the original ACK without reapplying the snapshot.</p>
 <h2 id="retry-and-failure-semantics"><a class="header" href="#retry-and-failure-semantics">Retry And Failure Semantics</a></h2>
