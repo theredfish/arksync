@@ -8,6 +8,7 @@ use arksync_hub::KnotConfigStatus;
 use arksync_hub::{
     knot_protocol_config_for_hardware_uid, list_knots, setup_local_station, HubKnotSession,
 };
+use arksync_ids::SensorId;
 use arksync_knot::application::{
     local_tokio_message_link, ConnectionState, KeepAliveConfig, MessageLink, RetryPolicy,
     TokioKnotRuntimeConfig, TokioKnotSession,
@@ -106,7 +107,7 @@ async fn local_sessions_register_exchange_config_and_rejoin_without_hardware(
             let matching: Vec<_> = knots.iter().filter(|knot| knot.hardware_uid == hardware_uid).collect();
             assert_eq!(matching.len(), 1);
             let registered = matching[0];
-            assert_eq!(registered.id.as_bytes(), &config.knot_id);
+            assert_eq!(registered.id, config.knot_id);
             assert_eq!(registered.desired_cfg_status, KnotConfigStatus::Applied);
             assert_eq!(registered.cfg_version, Some(config.version as i64));
 
@@ -332,7 +333,7 @@ async fn configure_ack_bypasses_a_full_outbox_and_replays_after_loss(
         config
             .sensor_bindings
             .push(arksync_protocol::knot::KnotSensorBinding {
-                sensor_id: [3; 16],
+                sensor_id: SensorId::from_bytes([3; 16]),
                 device_uid: "sensor".into(),
             });
         assert!(

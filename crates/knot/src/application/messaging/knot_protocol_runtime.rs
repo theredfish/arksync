@@ -4,6 +4,7 @@
 
 use alloc::{collections::VecDeque, string::String, vec::Vec};
 use arksync_event_router::{EventEnvelope, EventId};
+use arksync_ids::HubId;
 use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotConfig, KnotConfigApplied, KnotConfigRejected,
     KnotControlMessage, KnotEnvelope, KnotHello, KnotMessage, KnotPayload, KnotRejectionReason,
@@ -43,7 +44,7 @@ pub struct KnotProtocolRuntime {
     queue_capacity: usize,
     last_configuration: Option<(KnotEnvelope, KnotEnvelope)>,
     hello_id: Option<EventId>,
-    hub_id: Option<[u8; 16]>,
+    hub_id: Option<HubId>,
     heartbeat: Option<(EventId, u64)>,
     last_heartbeat_at_ms: u64,
     presence: PeerPresence,

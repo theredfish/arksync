@@ -183,6 +183,7 @@ name = "arksync-actuator"
 version = "0.1.0"
 dependencies = [
  "arksync-event-router",
+ "arksync-ids",
  "chrono",
  "gpiocdev",
  "log",
@@ -240,6 +241,7 @@ dependencies = [
  "arksync-config",
  "arksync-db",
  "arksync-event-router",
+ "arksync-ids",
  "arksync-knot",
  "arksync-macros",
  "arksync-protocol",
@@ -258,12 +260,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "arksync-ids"
+version = "0.1.0"
+dependencies = [
+ "arksync-macros",
+ "arksync-utils",
+ "serde",
+]
+
+[[package]]
 name = "arksync-knot"
 version = "0.1.0"
 dependencies = [
  "arksync-actuator",
  "arksync-event-router",
- "arksync-macros",
+ "arksync-ids",
  "arksync-protocol",
  "arksync-sensor",
  "arksync-utils",
@@ -292,6 +303,7 @@ name = "arksync-protocol"
 version = "0.1.0"
 dependencies = [
  "arksync-event-router",
+ "arksync-ids",
  "arksync-macros",
  "chrono",
  "derive_more 2.1.1",

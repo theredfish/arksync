@@ -5,6 +5,7 @@
 #![cfg(feature = "knot-tokio-runtime")]
 
 use arksync_event_router::{EventEnvelope, EventId};
+use arksync_ids::{HubId, KnotId};
 use arksync_knot::application::{
     local_tokio_message_link, KnotProtocolRuntime, MessageLink, RetryPolicy,
 };
@@ -22,7 +23,7 @@ fn timestamp(unix_millis: i64) -> DateTime<Utc> {
 fn config() -> KnotConfig {
     KnotConfig {
         version: 1,
-        knot_id: [2; 16],
+        knot_id: KnotId::from_bytes([2; 16]),
         sensor_bindings: vec![],
         actuator_configs: vec![],
     }
@@ -63,7 +64,9 @@ async fn local_link_exchanges_hello_config_and_confirmation() {
     hub_link
         .send(EventEnvelope::new_with_id(
             hello_ack_id,
-            ArkSyncActor::Hub { hub_id: [1; 16] },
+            ArkSyncActor::Hub {
+                hub_id: HubId::from_bytes([1; 16]),
+            },
             timestamp(1_780_000_000_100),
             KnotMessage::Ack(KnotAck::Hello {
                 event_id: hello_id,

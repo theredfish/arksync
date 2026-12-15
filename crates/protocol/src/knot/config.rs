@@ -3,26 +3,28 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::{string::String, vec::Vec};
+use arksync_ids::{ActuatorId, ActuatorRuleId, KnotId, SensorId};
 use serde::{Deserialize, Serialize};
 
 /// Complete versioned runtime configuration supplied by a Hub to one Knot.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct KnotConfig {
     pub version: u64,
-    pub knot_id: [u8; 16],
+    pub knot_id: KnotId,
     pub sensor_bindings: Vec<KnotSensorBinding>,
     pub actuator_configs: Vec<KnotActuatorConfig>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnotSensorBinding {
-    pub sensor_id: [u8; 16],
+    pub sensor_id: SensorId,
     pub device_uid: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct KnotActuatorConfig {
-    pub config_id: String,
+    /// The Hub keys the configuration by actuator and increments `version` on changes.
+    pub config_id: ActuatorId,
     pub version: u64,
     pub enabled: bool,
     pub device_uid: String,
@@ -32,7 +34,7 @@ pub struct KnotActuatorConfig {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnotActuatorDescriptor {
-    pub id: String,
+    pub id: ActuatorId,
     pub kind: KnotActuatorKind,
     pub backend: KnotActuatorBackend,
     pub protocol: KnotActuatorProtocol,
@@ -71,10 +73,10 @@ pub struct KnotGpioActuatorConnection {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct KnotActuatorRule {
-    pub rule_id: String,
+    pub rule_id: ActuatorRuleId,
     pub version: u64,
     pub enabled: bool,
-    pub sensor_id: String,
+    pub sensor_id: SensorId,
     pub assertion: KnotActuatorRuleAssertion,
     pub effect: KnotActuatorRuleEffect,
 }

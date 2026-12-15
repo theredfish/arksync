@@ -7,6 +7,7 @@
 use std::io;
 
 use arksync_event_router::{EventEnvelope, EventId};
+use arksync_ids::{HubId, KnotId};
 use arksync_knot::application::MessageLink;
 use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotConfig, KnotControlMessage, KnotEnvelope, KnotHello,
@@ -108,13 +109,15 @@ fn hello(event_id: EventId) -> KnotEnvelope {
 fn hello_ack(event_id: EventId) -> KnotEnvelope {
     EventEnvelope::new_with_id(
         EventId::from_bytes([2; 16]),
-        ArkSyncActor::Hub { hub_id: [3; 16] },
+        ArkSyncActor::Hub {
+            hub_id: HubId::from_bytes([3; 16]),
+        },
         timestamp(1_780_000_000_100_456),
         KnotMessage::Ack(KnotAck::Hello {
             event_id,
             config: KnotConfig {
                 version: 1,
-                knot_id: [4; 16],
+                knot_id: KnotId::from_bytes([4; 16]),
                 sensor_bindings: vec![],
                 actuator_configs: vec![],
             },

@@ -334,7 +334,7 @@ pub async fn insert_actuator_rule(
             active_when_unmatched
         "#,
     )
-    .bind(rule.id)
+    .bind(rule.id.uuid_v4())
     .bind(rule.actuator_id.uuid_v4())
     .bind(rule.sensor_id.uuid_v4())
     .bind(&rule.name)

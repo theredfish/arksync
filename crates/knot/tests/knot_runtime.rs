@@ -9,6 +9,7 @@ use arksync_knot::application::{
 use {
     arksync_actuator::application::protocol::ActuatorMessage,
     arksync_event_router::{EventEnvelope, EventRouter},
+    arksync_ids::{ActuatorId, ActuatorRuleId, KnotId, SensorId},
     arksync_knot::application::knot_actuator_message,
     arksync_protocol::knot::{
         KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
@@ -57,14 +58,14 @@ fn knot_runtime_rejects_duplicate_listening_commands() {
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
-fn actuator_config(config_id: &str) -> KnotActuatorConfig {
+fn actuator_config() -> KnotActuatorConfig {
     KnotActuatorConfig {
-        config_id: config_id.to_string(),
+        config_id: ActuatorId::from_bytes([4; 16]),
         version: 1,
         enabled: true,
         device_uid: "relay-gpio17".to_string(),
         actuator: KnotActuatorDescriptor {
-            id: "actuator-1".to_string(),
+            id: ActuatorId::from_bytes([4; 16]),
             kind: KnotActuatorKind::Relay,
             backend: KnotActuatorBackend::LinuxGpiod,
             protocol: KnotActuatorProtocol::Gpio,
@@ -89,9 +90,9 @@ fn timestamp() -> DateTime<Utc> {
 fn config() -> KnotConfig {
     KnotConfig {
         version: 1,
-        knot_id: [2; 16],
+        knot_id: KnotId::from_bytes([2; 16]),
         sensor_bindings: vec![],
-        actuator_configs: vec![actuator_config("relay-config-1")],
+        actuator_configs: vec![actuator_config()],
     }
 }
 
@@ -103,7 +104,7 @@ fn knot_runtime_applies_protocol_config_and_keeps_its_assigned_identity() {
         .apply_actuator_config(config(), timestamp())
         .unwrap();
     let other = KnotConfig {
-        knot_id: [3; 16],
+        knot_id: KnotId::from_bytes([3; 16]),
         actuator_configs: vec![],
         ..config()
     };
@@ -114,7 +115,7 @@ fn knot_runtime_applies_protocol_config_and_keeps_its_assigned_identity() {
     let [relay] = runtime.actuator_configs() else {
         panic!("expected one relay");
     };
-    assert_eq!(relay.config_id, "relay-config-1");
+    assert_eq!(relay.config_id, ActuatorId::from_bytes([4; 16]));
     assert_eq!(relay.version, 1);
 }
 
@@ -122,16 +123,16 @@ fn knot_runtime_applies_protocol_config_and_keeps_its_assigned_identity() {
 #[test]
 fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
     let mut config = config();
-    let sensor_id = "01010101-0101-0101-0101-010101010101";
+    let sensor_id = SensorId::from_bytes([1; 16]);
     config.sensor_bindings.push(KnotSensorBinding {
-        sensor_id: [1; 16],
+        sensor_id,
         device_uid: "probe".into(),
     });
     config.actuator_configs[0].rules.push(KnotActuatorRule {
-        rule_id: "rule".into(),
+        rule_id: ActuatorRuleId::from_bytes([5; 16]),
         version: 1,
         enabled: true,
-        sensor_id: sensor_id.into(),
+        sensor_id,
         assertion: KnotActuatorRuleAssertion::GreaterThanOrEqual { threshold: 40.0 },
         effect: KnotActuatorRuleEffect::SetActiveWhenMatched {
             active_when_matched: true,
@@ -150,22 +151,22 @@ fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
     assert_eq!(
         rx.try_recv().unwrap(),
         KnotActuatorMessage::ConfigApplied {
-            config_id: "relay-config-1".into(),
+            config_id: ActuatorId::from_bytes([4; 16]),
             version: 1,
         }
     );
     let KnotActuatorMessage::RuntimeStatus { actuators } = rx.try_recv().unwrap() else {
         panic!("expected actuator status");
     };
-    assert_eq!(actuators[0].config_id, "relay-config-1");
+    assert_eq!(actuators[0].config_id, ActuatorId::from_bytes([4; 16]));
     runtime.observe_actuator_sensor_device_value("probe", 41.0, timestamp());
     assert_eq!(
         rx.try_recv().unwrap(),
         KnotActuatorMessage::StateChanged {
-            config_id: "relay-config-1".into(),
-            actuator_id: "actuator-1".into(),
-            rule_id: "rule".into(),
-            sensor_id: sensor_id.into(),
+            config_id: ActuatorId::from_bytes([4; 16]),
+            actuator_id: ActuatorId::from_bytes([4; 16]),
+            rule_id: ActuatorRuleId::from_bytes([5; 16]),
+            sensor_id,
             sensor_value: 41.0,
             active: true,
         }

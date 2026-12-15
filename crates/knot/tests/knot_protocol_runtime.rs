@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventId};
+use arksync_ids::{HubId, KnotId, SensorId};
 use arksync_knot::application::{
     ConnectionState, KeepAliveConfig, KnotOutboxError, KnotProtocolRuntime,
     KnotProtocolRuntimeError, RetryPolicy,
@@ -34,7 +35,7 @@ fn runtime(policy: RetryPolicy) -> KnotProtocolRuntime {
 fn config(version: u64) -> KnotConfig {
     KnotConfig {
         version,
-        knot_id: [2; 16],
+        knot_id: KnotId::from_bytes([2; 16]),
         sensor_bindings: vec![],
         actuator_configs: vec![],
     }
@@ -43,7 +44,9 @@ fn config(version: u64) -> KnotConfig {
 fn hub_envelope(payload: impl Into<KnotMessage>) -> KnotEnvelope {
     EventEnvelope::new_with_id(
         EventId::from_bytes([9; 16]),
-        ArkSyncActor::Hub { hub_id: [1; 16] },
+        ArkSyncActor::Hub {
+            hub_id: HubId::from_bytes([1; 16]),
+        },
         timestamp(1_780_000_000_100),
         payload.into(),
     )
@@ -298,12 +301,16 @@ fn heartbeat_expires_and_recovers_only_with_a_correlated_ack() {
     let mut ack = hub_envelope(KnotAck::Processed {
         event_id: fresh_probe,
     });
-    ack.source = ArkSyncActor::Hub { hub_id: [99; 16] };
+    ack.source = ArkSyncActor::Hub {
+        hub_id: HubId::from_bytes([99; 16]),
+    };
     assert_eq!(
         runtime.receive(&ack, applied_id, timestamp(421), 10_421),
         Err(KnotProtocolRuntimeError::UnexpectedSource)
     );
-    ack.source = ArkSyncActor::Hub { hub_id: [1; 16] };
+    ack.source = ArkSyncActor::Hub {
+        hub_id: HubId::from_bytes([1; 16]),
+    };
     runtime
         .receive(&ack, applied_id, timestamp(422), 10_422)
         .unwrap();
@@ -386,7 +393,9 @@ fn configure_message_replaces_config_and_correlates_confirmation() {
     let mut runtime = runtime(RetryPolicy::default());
     let configure = EventEnvelope::new_with_id(
         configure_id,
-        ArkSyncActor::Hub { hub_id: [1; 16] },
+        ArkSyncActor::Hub {
+            hub_id: HubId::from_bytes([1; 16]),
+        },
         timestamp(1_780_000_000_000),
         KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Configure(config(
             2,
@@ -423,7 +432,9 @@ fn stale_config_is_rejected_without_replacing_the_current_config() {
         .receive(
             &EventEnvelope::new_with_id(
                 current_config_event_id,
-                ArkSyncActor::Hub { hub_id: [1; 16] },
+                ArkSyncActor::Hub {
+                    hub_id: HubId::from_bytes([1; 16]),
+                },
                 timestamp(1_780_000_000_000),
                 KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Configure(config(
                     2,
@@ -450,7 +461,9 @@ fn stale_config_is_rejected_without_replacing_the_current_config() {
         .receive(
             &EventEnvelope::new_with_id(
                 stale_config_event_id,
-                ArkSyncActor::Hub { hub_id: [1; 16] },
+                ArkSyncActor::Hub {
+                    hub_id: HubId::from_bytes([1; 16]),
+                },
                 timestamp(1_780_000_000_300),
                 KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Configure(config(
                     1,
@@ -507,11 +520,11 @@ fn configuration_identity_and_content_cannot_change_without_a_new_version() {
     changed_content
         .sensor_bindings
         .push(arksync_protocol::knot::KnotSensorBinding {
-            sensor_id: [3; 16],
+            sensor_id: SensorId::from_bytes([3; 16]),
             device_uid: "sensor".into(),
         });
     let mut changed_identity = config(3);
-    changed_identity.knot_id = [7; 16];
+    changed_identity.knot_id = KnotId::from_bytes([7; 16]);
     for (index, invalid) in [config(0), changed_content, changed_identity]
         .into_iter()
         .enumerate()

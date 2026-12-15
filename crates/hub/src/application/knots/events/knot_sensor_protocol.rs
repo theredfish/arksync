@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventId};
-use arksync_knot::domain::{KnotEventSource, KnotHubId, KnotId};
+use arksync_knot::domain::{KnotEventSource, KnotId};
 use arksync_protocol::knot::{
     KnotMeasurementUnit, KnotSensorConnection, KnotSensorDescriptor, KnotSensorKind,
     KnotSensorMessage,
@@ -146,7 +146,7 @@ pub(super) struct SensorProtocolEffects {
 
 fn knot_source(knot: &Knot) -> KnotEventSource {
     KnotEventSource::Knot {
-        hub_id: KnotHubId::from(knot.hub_id.uuid_v4()),
+        hub_id: knot.hub_id,
         knot_id: knot.id,
     }
 }

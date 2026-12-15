@@ -2,8 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use alloc::string::String;
 use alloc::vec::Vec;
+use arksync_ids::{ActuatorId, ActuatorRuleId, SensorId};
 
 use crate::application::protocol::{
     ActuatorConfig, ActuatorRuleAssertion, ActuatorRuleConfig, ActuatorRuleEffect,
@@ -12,24 +12,24 @@ use crate::application::protocol::{
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SensorValue {
-    pub sensor_id: String,
+    pub sensor_id: SensorId,
     pub value: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActuatorDecision {
-    pub config_id: String,
-    pub actuator_id: String,
-    pub rule_id: String,
-    pub sensor_id: String,
+    pub config_id: ActuatorId,
+    pub actuator_id: ActuatorId,
+    pub rule_id: ActuatorRuleId,
+    pub sensor_id: SensorId,
     pub sensor_value: f64,
     pub active: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 struct RuntimeRule {
-    config_id: String,
-    actuator_id: String,
+    config_id: ActuatorId,
+    actuator_id: ActuatorId,
     rule: ActuatorRuleConfig,
     last_active: Option<bool>,
 }
@@ -65,8 +65,8 @@ impl RuleEngine {
                         .and_then(|runtime_rule| runtime_rule.last_active);
 
                     RuntimeRule {
-                        config_id: config.config_id.clone(),
-                        actuator_id: config.actuator.id.clone(),
+                        config_id: config.config_id,
+                        actuator_id: config.actuator.id,
                         rule,
                         last_active,
                     }
@@ -86,7 +86,7 @@ impl RuleEngine {
         self.rules
             .iter()
             .map(|runtime_rule| RuleRuntimeStatus {
-                rule_id: runtime_rule.rule.rule_id.clone(),
+                rule_id: runtime_rule.rule.rule_id,
                 version: runtime_rule.rule.version,
                 enabled: runtime_rule.rule.enabled,
             })
@@ -110,10 +110,10 @@ impl RuntimeRule {
         self.last_active = Some(active);
 
         Some(ActuatorDecision {
-            config_id: self.config_id.clone(),
-            actuator_id: self.actuator_id.clone(),
-            rule_id: self.rule.rule_id.clone(),
-            sensor_id: value.sensor_id.clone(),
+            config_id: self.config_id,
+            actuator_id: self.actuator_id,
+            rule_id: self.rule.rule_id,
+            sensor_id: value.sensor_id,
             sensor_value: value.value,
             active,
         })
@@ -157,12 +157,12 @@ mod tests {
 
     fn relay_config() -> ActuatorConfig {
         ActuatorConfig {
-            config_id: "relay-config".to_string(),
+            config_id: ActuatorId::from_bytes([1; 16]),
             version: 1,
             enabled: true,
             device_uid: "relay-gpio17".to_string(),
             actuator: ActuatorDescriptor {
-                id: "relay-1".to_string(),
+                id: ActuatorId::from_bytes([1; 16]),
                 kind: ActuatorKind::Relay,
                 backend: ActuatorBackend::LinuxGpiod,
                 protocol: ActuatorProtocol::Gpio,
@@ -175,10 +175,10 @@ mod tests {
                 model: None,
             },
             rules: vec![ActuatorRuleConfig {
-                rule_id: "mist-overheat".to_string(),
+                rule_id: ActuatorRuleId::from_bytes([2; 16]),
                 version: 1,
                 enabled: true,
-                sensor_id: "temperature-sensor".to_string(),
+                sensor_id: SensorId::from_bytes([3; 16]),
                 assertion: ActuatorRuleAssertion::GreaterThanOrEqual { threshold: 40.0 },
                 effect: ActuatorRuleEffect::SetActiveWhenMatched {
                     active_when_matched: true,
@@ -195,7 +195,7 @@ mod tests {
         engine.replace_actuator_configs([&config]);
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: "temperature-sensor".to_string(),
+            sensor_id: SensorId::from_bytes([3; 16]),
             value: 40.0,
         });
 
@@ -203,14 +203,14 @@ mod tests {
         assert!(decisions[0].active);
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: "temperature-sensor".to_string(),
+            sensor_id: SensorId::from_bytes([3; 16]),
             value: 40.1,
         });
 
         assert!(decisions.is_empty());
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: "temperature-sensor".to_string(),
+            sensor_id: SensorId::from_bytes([3; 16]),
             value: 39.9,
         });
 

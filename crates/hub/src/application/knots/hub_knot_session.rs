@@ -9,7 +9,7 @@ use arksync_knot::application::{
     ConnectionState, KeepAliveConfig, KnotOutbox, MessageLink, PeerPresence, RetryPolicy,
     TokioMessageLink,
 };
-use arksync_knot::domain::KnotEventSource;
+use arksync_knot::domain::{KnotEventSource, KnotId};
 use arksync_protocol::knot::{KnotAck, KnotControlMessage, KnotEnvelope, KnotMessage, KnotPayload};
 use arksync_protocol::ArkSyncActor;
 use arksync_sensor::infrastructure::events::SensorEvent;
@@ -33,7 +33,7 @@ const DATABASE_OPERATION_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct HubKnotSessionStatus {
     pub connection: ConnectionState,
     pub hardware_uid: Option<String>,
-    pub knot_id: Option<[u8; 16]>,
+    pub knot_id: Option<KnotId>,
     pub last_received_at: Option<DateTime<Utc>>,
 }
 
@@ -57,7 +57,7 @@ impl HubKnotSessionHandle {
         };
         if message.source
             != (ArkSyncActor::Hub {
-                hub_id: *CONFIG.local_hub_id.as_bytes(),
+                hub_id: CONFIG.local_hub_id,
             })
             || self.status.borrow().knot_id != Some(config.knot_id)
         {

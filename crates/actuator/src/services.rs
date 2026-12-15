@@ -4,6 +4,7 @@
 
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use arksync_ids::{ActuatorId, SensorId};
 
 use crate::application::protocol::{
     ActuatorConfig, ActuatorMessage, ActuatorRuntimeStatus, ActuatorStateChanged, AddActuator,
@@ -67,7 +68,7 @@ impl<'bus> ActuatorService<'bus> {
 
     pub fn observe_sensor_value(
         &mut self,
-        sensor_id: alloc::string::String,
+        sensor_id: SensorId,
         value: f64,
         occurred_at: DateTime<Utc>,
     ) {
@@ -94,7 +95,7 @@ impl<'bus> ActuatorService<'bus> {
     }
 
     fn add_actuator(&mut self, command: AddActuator, occurred_at: DateTime<Utc>) {
-        let config_id = command.config.config_id.clone();
+        let config_id = command.config.config_id;
         let version = command.config.version;
 
         if let Some(config) = self
@@ -123,7 +124,7 @@ impl<'bus> ActuatorService<'bus> {
 
     fn set_enabled(
         &mut self,
-        config_id: alloc::string::String,
+        config_id: ActuatorId,
         version: u64,
         enabled: bool,
         occurred_at: DateTime<Utc>,
@@ -173,12 +174,7 @@ impl<'bus> ActuatorService<'bus> {
         self.apply_config(removed.config_id, command.version, occurred_at);
     }
 
-    fn apply_config(
-        &mut self,
-        config_id: alloc::string::String,
-        version: u64,
-        occurred_at: DateTime<Utc>,
-    ) {
+    fn apply_config(&mut self, config_id: ActuatorId, version: u64, occurred_at: DateTime<Utc>) {
         self.emit(
             occurred_at,
             ActuatorMessage::ConfigApplied(ConfigApplied { config_id, version }),
@@ -188,7 +184,7 @@ impl<'bus> ActuatorService<'bus> {
 
     fn reject_config(
         &mut self,
-        config_id: alloc::string::String,
+        config_id: ActuatorId,
         version: u64,
         reason: &str,
         occurred_at: DateTime<Utc>,
@@ -213,7 +209,7 @@ impl<'bus> ActuatorService<'bus> {
                     .configs
                     .iter()
                     .map(|config| ActuatorRuntimeStatus {
-                        config_id: config.config_id.clone(),
+                        config_id: config.config_id,
                         version: config.version,
                         enabled: config.enabled,
                     })

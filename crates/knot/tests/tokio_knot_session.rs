@@ -5,6 +5,7 @@
 #![cfg(feature = "knot-tokio-runtime")]
 
 use arksync_event_router::{EventEnvelope, EventId};
+use arksync_ids::{HubId, KnotId};
 use arksync_knot::application::{
     local_tokio_message_link, ConnectionState, KeepAliveConfig, KnotPublishError, MessageLink,
     RetryPolicy, TokioKnotRuntimeConfig, TokioKnotSession,
@@ -26,7 +27,9 @@ fn timestamp(unix_millis: i64) -> DateTime<Utc> {
 fn hub_message(message: impl Into<KnotMessage>) -> KnotEnvelope {
     EventEnvelope::new_with_id(
         EventId::new(),
-        ArkSyncActor::Hub { hub_id: [1; 16] },
+        ArkSyncActor::Hub {
+            hub_id: HubId::from_bytes([1; 16]),
+        },
         DateTime::UNIX_EPOCH,
         message.into(),
     )
@@ -98,7 +101,7 @@ async fn saturated_link_still_receives_acks_and_keeps_config_after_closure() {
         let hello = hub.receive().await.unwrap().unwrap();
         let config = KnotConfig {
             version: 1,
-            knot_id: [2; 16],
+            knot_id: KnotId::from_bytes([2; 16]),
             sensor_bindings: vec![],
             actuator_configs: vec![],
         };
@@ -212,7 +215,7 @@ async fn non_publication_progresses_with_a_full_reliable_outbox_and_application_
             event_id: hello.id,
             config: KnotConfig {
                 version: 1,
-                knot_id: [2; 16],
+                knot_id: KnotId::from_bytes([2; 16]),
                 sensor_bindings: vec![],
                 actuator_configs: vec![],
             },

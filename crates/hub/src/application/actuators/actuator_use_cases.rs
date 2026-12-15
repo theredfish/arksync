@@ -50,7 +50,7 @@ pub async fn knot_protocol_config_for_hardware_uid(
         .into_iter()
         .filter(|sensor| sensor.knot_id == knot.id)
         .map(|sensor| KnotSensorBinding {
-            sensor_id: *sensor.id.as_bytes(),
+            sensor_id: sensor.id,
             device_uid: sensor.device_uid,
         })
         .collect();
@@ -69,7 +69,7 @@ pub async fn knot_protocol_config_for_hardware_uid(
 
     Ok(KnotConfig {
         version: knot.desired_cfg_version as u64,
-        knot_id: *knot.id.as_bytes(),
+        knot_id: knot.id,
         sensor_bindings,
         actuator_configs,
     })
@@ -92,12 +92,12 @@ fn actuator_config_from_actuator(
     rules: Vec<KnotActuatorRule>,
 ) -> KnotActuatorConfig {
     KnotActuatorConfig {
-        config_id: actuator.id.to_string(),
+        config_id: actuator.id,
         version: actuator.config_version as u64,
         enabled: actuator.enabled,
         device_uid: actuator.device_uid.clone(),
         actuator: KnotActuatorDescriptor {
-            id: actuator.id.to_string(),
+            id: actuator.id,
             kind: actuator_kind_to_protocol(actuator.kind),
             backend: actuator_backend_to_protocol(actuator.backend),
             protocol: actuator_protocol_to_protocol(actuator.protocol),
@@ -115,10 +115,10 @@ fn actuator_ids(actuators: &[Actuator]) -> Vec<ActuatorId> {
 
 fn actuator_rule_to_protocol(rule: &ActuatorRule) -> KnotActuatorRule {
     KnotActuatorRule {
-        rule_id: rule.id.to_string(),
+        rule_id: rule.id,
         version: rule.config_version as u64,
         enabled: rule.enabled,
-        sensor_id: rule.sensor_id.to_string(),
+        sensor_id: rule.sensor_id,
         assertion: KnotActuatorRuleAssertion::GreaterThanOrEqual {
             threshold: rule.threshold,
         },
@@ -183,7 +183,7 @@ async fn ensure_local_demo_relay_rule(
     }
 
     let rule = ActuatorRule {
-        id: new_v4(),
+        id: new_v4().into(),
         actuator_id,
         sensor_id,
         name: LOCAL_DEMO_RULE_NAME.to_string(),

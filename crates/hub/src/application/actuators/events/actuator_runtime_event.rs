@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use crate::application::HubActuatorError;
-use crate::domain::ActuatorId;
 use crate::infrastructure::store::{actuators, knot_store, ActuatorStoreError, KnotStoreError};
 use arksync_protocol::knot::KnotActuatorMessage;
 use sqlx::PgTransaction;
@@ -44,16 +43,12 @@ pub(crate) async fn handle_actuator_runtime_event(
         }
         KnotActuatorMessage::RuntimeStatus { actuators } => {
             for actuator in actuators {
-                let id = actuator
-                    .config_id
-                    .parse::<ActuatorId>()
-                    .map_err(|_| HubActuatorError::InvalidReport)?;
                 let version =
                     i64::try_from(actuator.version).map_err(|_| HubActuatorError::InvalidReport)?;
                 match actuators::update_actuator_runtime_status(
                     &mut **txn,
                     knot.id,
-                    id,
+                    actuator.config_id,
                     version,
                     actuator.enabled,
                 )

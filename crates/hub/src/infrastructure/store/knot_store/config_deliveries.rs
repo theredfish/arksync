@@ -30,7 +30,7 @@ pub async fn insert_knot_config_delivery(
         "#,
     )
     .bind(event_id.uuid_v4())
-    .bind(Uuid::from_bytes(config.knot_id))
+    .bind(config.knot_id.uuid_v4())
     .bind(version)
     .bind(sqlx::types::Json(config))
     .execute(executor)

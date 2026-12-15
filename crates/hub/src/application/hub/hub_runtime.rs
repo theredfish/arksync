@@ -115,7 +115,7 @@ async fn maybe_configure_local_demo_actuator(
         return Ok(());
     };
     let arksync_knot::domain::KnotEventSource::Knot { knot_id, .. } = &event.source;
-    if knot_id.uuid_v4() != CONFIG.local_knot_id {
+    if *knot_id != CONFIG.local_knot_id {
         return Ok(());
     }
     let sensor = crate::infrastructure::store::sensors::sensor_by_knot_id_and_device_uid(
@@ -147,7 +147,7 @@ async fn maybe_configure_local_demo_actuator(
     let configure = EventEnvelope::new_with_id(
         EventId::new(),
         ArkSyncActor::Hub {
-            hub_id: *CONFIG.local_hub_id.as_bytes(),
+            hub_id: CONFIG.local_hub_id,
         },
         now_utc_micros(),
         KnotMessage::Con(KnotPayload::Control(KnotControlMessage::Configure(config))),

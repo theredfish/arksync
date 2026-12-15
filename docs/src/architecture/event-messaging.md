@@ -6,9 +6,8 @@ Confirmable messages use **at-least-once delivery** while their session remains 
 
 ## Responsibilities
 
-Messaging is split across four boundaries:
-
-- `arksync-event-router` owns generic event envelopes, identifiers, Postcard helpers, and synchronous in-process routing.
+- `arksync-event-router` owns generic event envelopes, event IDs, Postcard helpers, and synchronous in-process routing.
+- `arksync-ids` defines the typed UUIDs for Hubs, Knots, sensors, actuators and actuator rules. Postcard encodes each ID in 16 bytes. Hardware UIDs remain strings.
 - `arksync-protocol` owns the versioned, transport-independent wire contracts exchanged between ArkSync actors. The current Hub/Knot contract is scoped under `arksync_protocol::knot` so future actor-specific contracts can evolve without flattening every message into one global enum.
 - `arksync-knot` owns the portable Knot protocol state machine, its bounded outbox, and runtime-specific link adapters.
 - `arksync-hub` owns message processing, transaction boundaries, durable receipts, and local or remote link orchestration.
@@ -72,7 +71,7 @@ Protocol enum variants are append-only within a version because Postcard encodes
 | --- | --- | --- |
 | `Con(Control(...))` or `Con(Sensor(...))` | Retain and retry the same envelope until confirmed or terminally rejected. | Return an ACK after processing, optionally carrying the business result. |
 | `Non(Control(...))` or `Non(Sensor(...))` | Send once; retain locally only while the transport is full. | Process without an ACK or response. |
-| `Ack(...)` | Send once; replay when its original CON is received again. | Consume the correlated result without acknowledging it. |
+| `Ack(...)` | Send once; replay when its original CON is received again. | Match the result to the original CON by event ID. An ACK never requires another ACK. |
 
 `requires_ack()` is true only for `Con`. `Control`, `Sensor`, and `Actuator` classify business payloads independently. Currently the Knot application port supports CON payloads and NON sensor messages; the Hub also accepts NON heartbeats. Hello and configuration workflows require CON because their outcomes must be confirmed.
 
@@ -165,7 +164,7 @@ An invalid sensor identity or non-finite measurement produces `Ack::Rejected(Inv
 
 ## Actuator Messages
 
-The Hub includes actuator settings, rules, and sensor bindings in `KnotConfig`. The Knot maps that configuration to its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.
+The Hub includes actuator settings, rules, and sensor bindings in `KnotConfig`. The Hub uses the actuator’s `ActuatorId` as `config_id` and tracks revisions with `version`. A rule and its sensor binding share the same `SensorId`. The Knot maps that configuration to its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.
 
 `KnotActuatorMessage::ConfigApplied` and `ConfigRejected` describe one actuator. They are separate from the control messages that confirm the whole Knot configuration. `StateChanged` reports a rule decision. Only feedback from a driver could confirm the physical relay state.
 

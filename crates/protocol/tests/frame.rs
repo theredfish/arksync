@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_event_router::{EventEnvelope, EventId};
+use arksync_ids::{ActuatorId, ActuatorRuleId, HubId, KnotId, SensorId};
 use arksync_protocol::knot::{
     KnotAck, KnotCapabilities, KnotControlMessage, KnotEnvelope, KnotHello, KnotMessage,
     KnotPayload,
@@ -58,11 +59,36 @@ fn heartbeat_and_its_correlated_ack_round_trip() {
         event_id: envelope.id,
     };
     assert_eq!(ack.event_id(), envelope.id);
-    envelope.source = ArkSyncActor::Hub { hub_id: [2; 16] };
+    envelope.source = ArkSyncActor::Hub {
+        hub_id: HubId::from_bytes([2; 16]),
+    };
     envelope.payload = KnotMessage::Ack(ack);
     let frame = encode_frame(&envelope, &mut buffer).unwrap();
     assert_eq!(decode_frame::<KnotMessage>(frame).unwrap(), envelope);
     assert!(!envelope.payload.requires_ack());
+}
+
+#[test]
+fn v1_resource_ids_encode_as_sixteen_bytes_each_without_length_prefixes() {
+    let ids = (
+        HubId::from_bytes([1; 16]),
+        KnotId::from_bytes([2; 16]),
+        SensorId::from_bytes([3; 16]),
+        ActuatorId::from_bytes([4; 16]),
+        ActuatorRuleId::from_bytes([5; 16]),
+    );
+    let mut buffer = [0; 5 * 16];
+    let encoded = postcard::to_slice(&ids, &mut buffer).unwrap();
+    assert_eq!(&encoded[..16], ids.0.as_bytes());
+    assert_eq!(&encoded[16..32], ids.1.as_bytes());
+    assert_eq!(&encoded[32..48], ids.2.as_bytes());
+    assert_eq!(&encoded[48..64], ids.3.as_bytes());
+    assert_eq!(&encoded[64..], ids.4.as_bytes());
+    assert_eq!(
+        postcard::from_bytes::<(HubId, KnotId, SensorId, ActuatorId, ActuatorRuleId)>(encoded)
+            .unwrap(),
+        ids
+    );
 }
 
 #[test]

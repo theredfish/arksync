@@ -9,6 +9,7 @@ default = []
 
 [dependencies]
 arksync-event-router.workspace = true
+arksync-ids.workspace = true
 arksync-macros.workspace = true
 chrono.workspace = true
 derive_more = { workspace = true, features = ["from"] }

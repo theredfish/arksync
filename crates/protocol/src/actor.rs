@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::string::String;
+use arksync_ids::HubId;
 use serde::{Deserialize, Serialize};
 
 /// Actor that claims authorship of an ArkSync protocol message.
@@ -11,6 +12,6 @@ use serde::{Deserialize, Serialize};
 /// remains useful for routing, auditing, and in-process message links.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ArkSyncActor {
-    Hub { hub_id: [u8; 16] },
+    Hub { hub_id: HubId },
     Knot { hardware_uid: String },
 }

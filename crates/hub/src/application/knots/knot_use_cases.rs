@@ -33,7 +33,7 @@ async fn ensure_knot_for_hardware_uid(
     };
     let knot = NewKnot {
         id: new_v4().into(),
-        hub_id: CONFIG.local_hub_id.into(),
+        hub_id: CONFIG.local_hub_id,
         name: default_knot_name(hardware_uid),
         hardware_uid: hardware_uid.to_string(),
         role,

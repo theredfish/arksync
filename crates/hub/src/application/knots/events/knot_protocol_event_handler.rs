@@ -294,7 +294,7 @@ fn response(event_id: EventId, occurred_at: DateTime<Utc>, ack: KnotAck) -> Knot
     EventEnvelope::new_with_id(
         event_id,
         ArkSyncActor::Hub {
-            hub_id: *CONFIG.local_hub_id.as_bytes(),
+            hub_id: CONFIG.local_hub_id,
         },
         occurred_at,
         KnotMessage::Ack(ack),

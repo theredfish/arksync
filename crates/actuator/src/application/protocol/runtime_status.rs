@@ -2,8 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use alloc::string::String;
 use alloc::vec::Vec;
+use arksync_ids::{ActuatorId, ActuatorRuleId, SensorId};
 use serde::{Deserialize, Serialize};
 
 /// Snapshot of the actuator runtime state emitted by a Knot.
@@ -27,7 +27,7 @@ pub struct RuntimeStatus {
 #[serde(rename_all = "snake_case")]
 pub struct RuleRuntimeStatus {
     /// Stable rule identifier from the hub configuration.
-    pub rule_id: String,
+    pub rule_id: ActuatorRuleId,
     /// Configuration version currently applied by the Knot.
     pub version: u64,
     /// Whether this rule is currently enabled in the runtime.
@@ -39,7 +39,7 @@ pub struct RuleRuntimeStatus {
 #[serde(rename_all = "snake_case")]
 pub struct ActuatorRuntimeStatus {
     /// Stable actuator configuration identifier from the hub.
-    pub config_id: String,
+    pub config_id: ActuatorId,
     /// Configuration version currently applied by the Knot.
     pub version: u64,
     /// Whether this actuator is currently enabled in the runtime.
@@ -51,7 +51,7 @@ pub struct ActuatorRuntimeStatus {
 #[serde(rename_all = "snake_case")]
 pub struct SensorValueSnapshot {
     /// Stable sensor identifier from the hub configuration.
-    pub sensor_id: String,
+    pub sensor_id: SensorId,
     /// Last numeric value observed for this sensor.
     pub value: f64,
 }

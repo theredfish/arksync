@@ -15,6 +15,7 @@ linux-gpio = ["dep:gpiocdev"]
 
 [dependencies]
 arksync-event-router.workspace = true
+arksync-ids.workspace = true
 chrono.workspace = true
 gpiocdev = { workspace = true, optional = true }
 log.workspace = true

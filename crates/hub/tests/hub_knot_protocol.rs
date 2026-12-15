@@ -978,13 +978,13 @@ async fn actuator_reports_are_scoped_to_the_knot_and_replayed_without_overwritin
     knot_store::increment_knot_config_version(&mut *txn, sensor.knot_id).await?;
     let config = knot_protocol_config_for_hardware_uid(&mut txn, uid).await?;
     txn.commit().await?;
-    assert_eq!(config.sensor_bindings[0].sensor_id, *sensor.id.as_bytes());
+    assert_eq!(config.sensor_bindings[0].sensor_id, sensor.id);
     let actuator = &config.actuator_configs[0];
-    assert_eq!(actuator.config_id, relay.id.to_string());
-    assert_eq!(actuator.rules[0].sensor_id, sensor.id.to_string());
+    assert_eq!(actuator.config_id, relay.id);
+    assert_eq!(actuator.rules[0].sensor_id, sensor.id);
 
     let status = |version, enabled| KnotActuatorStatus {
-        config_id: actuator.config_id.clone(),
+        config_id: actuator.config_id,
         version,
         enabled,
     };

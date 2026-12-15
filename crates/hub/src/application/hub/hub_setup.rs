@@ -14,13 +14,13 @@ pub async fn setup_local_station(txn: &mut PgTransaction<'_>) -> Result<(), sqlx
         CONFIG.local_system_password.clone(),
     );
     let hub = NewHub {
-        id: CONFIG.local_hub_id.into(),
+        id: CONFIG.local_hub_id,
         user_id: user.id(),
         name: CONFIG.local_hub_name.clone(),
         hardware_uid: CONFIG.local_hub_hardware_uid.clone(),
     };
     let knot = NewKnot {
-        id: CONFIG.local_knot_id.into(),
+        id: CONFIG.local_knot_id,
         hub_id: hub.id,
         name: CONFIG.local_knot_name.clone(),
         hardware_uid: CONFIG.local_knot_hardware_uid.clone(),

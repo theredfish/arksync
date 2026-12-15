@@ -8,12 +8,11 @@ use core::marker::PhantomData;
 #[cfg(feature = "knot-nostd-runtime")]
 use {
     super::actuator_mapper::actuator_config,
-    alloc::string::{String, ToString},
     arksync_actuator::application::protocol::{ActuatorConfig, ActuatorMessage, AddActuator},
     arksync_actuator::services::ActuatorService,
     arksync_event_router::EventPublisher,
+    arksync_ids::{KnotId, SensorId},
     arksync_protocol::knot::{KnotConfig, KnotSensorBinding},
-    arksync_utils::uuid::Uuid,
     chrono::{DateTime, Utc},
 };
 
@@ -40,7 +39,7 @@ pub struct KnotRuntime<'bus> {
     listened_serial_sensors: Vec<SerialSensor>,
     _bus: PhantomData<&'bus ()>,
     #[cfg(feature = "knot-nostd-runtime")]
-    knot_id: Option<[u8; 16]>,
+    knot_id: Option<KnotId>,
     #[cfg(feature = "knot-nostd-runtime")]
     sensor_bindings: Vec<KnotSensorBinding>,
     #[cfg(feature = "knot-nostd-runtime")]
@@ -89,7 +88,7 @@ impl<'bus> KnotRuntime<'bus> {
     #[cfg(feature = "knot-nostd-runtime")]
     pub fn observe_actuator_sensor_value(
         &mut self,
-        sensor_id: String,
+        sensor_id: SensorId,
         value: f64,
         occurred_at: DateTime<Utc>,
     ) {
@@ -123,7 +122,7 @@ impl<'bus> KnotRuntime<'bus> {
             return;
         };
 
-        let sensor_id = Uuid::from_bytes(binding.sensor_id).to_string();
+        let sensor_id = binding.sensor_id;
         #[cfg(feature = "log")]
         log::debug!(
             "Knot actuator runtime mapped sensor device_uid={} to sensor_id={} value={}",

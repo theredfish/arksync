@@ -3,14 +3,11 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use super::SensorId;
+pub use arksync_ids::{ActuatorId, ActuatorRuleId};
 use arksync_knot::domain::KnotId;
-use arksync_macros::UuidV4;
 use arksync_utils::uuid::Uuid;
 use derive_more::{Display, FromStr};
 use serde::{Deserialize, Serialize};
-
-#[derive(UuidV4)]
-pub struct ActuatorId([u8; 16]);
 
 #[derive(
     sqlx::Type, Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize,
@@ -93,7 +90,8 @@ pub struct Actuator {
 
 #[derive(Clone, Debug, sqlx::FromRow)]
 pub struct ActuatorRule {
-    pub id: Uuid,
+    #[sqlx(try_from = "Uuid")]
+    pub id: ActuatorRuleId,
     #[sqlx(try_from = "Uuid")]
     pub actuator_id: ActuatorId,
     #[sqlx(try_from = "Uuid")]

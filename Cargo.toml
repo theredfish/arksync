@@ -6,6 +6,7 @@ members = [
     "crates/db",
     "crates/event-router",
     "crates/hub",
+    "crates/ids",
     "crates/knot",
     "crates/protocol",
     "crates/macros",
@@ -30,6 +31,7 @@ arksync-config = { path = "crates/config", default-features = false }
 arksync-db = { path = "crates/db" }
 arksync-event-router = { path = "crates/event-router" }
 arksync-hub = { path = "crates/hub" }
+arksync-ids = { path = "crates/ids", default-features = false }
 arksync-knot = { path = "crates/knot" }
 arksync-protocol = { path = "crates/protocol" }
 arksync-macros = { path = "crates/macros" }
