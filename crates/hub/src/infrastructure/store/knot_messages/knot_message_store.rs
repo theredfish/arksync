@@ -21,14 +21,23 @@ enum KnotMessageKind {
     Ack,
 }
 
+/// Result of reserving an incoming Knot message's event ID for processing.
+///
+/// The Hub stores the receipt, business changes and optional response in one
+/// transaction. A rollback releases the ID so a later attempt can process it.
 pub enum KnotMessageClaim {
+    /// This transaction reserved the ID and must apply the message's effects.
     New,
+    /// The same envelope was committed earlier. Skip its effects and replay
+    /// the stored response, or stay silent for a NON or an ACK (`None`).
     Replay(Option<KnotEnvelope>),
+    /// The ID belongs to another envelope, or the sender is not a Knot.
+    /// Reject the message without revealing the previous response.
     Conflict,
 }
 
-/// Claims the request and its effects in the caller's transaction. A concurrent
-/// duplicate waits for the original transaction before reading its committed reply.
+/// Reserves an event ID and returns the [`KnotMessageClaim`] for this transaction.
+/// A concurrent duplicate waits until the first transaction commits or rolls back.
 pub async fn claim_knot_message(
     txn: &mut PgTransaction<'_>,
     event: &KnotEnvelope,

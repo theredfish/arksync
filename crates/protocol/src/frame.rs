@@ -7,31 +7,14 @@ use serde::{Deserialize, Serialize};
 use crate::{ArkSyncEnvelope, CONFIG};
 
 /// Failure while encoding or decoding an ArkSync protocol frame.
-#[derive(Debug, PartialEq)]
+#[arksync_macros::error]
+#[derive(PartialEq)]
 pub enum ProtocolFrameError {
     BufferTooSmall,
     InvalidFrameMagic,
+    #[from(skip)]
     UnsupportedVersion(u8),
     Postcard(postcard::Error),
-}
-
-impl core::fmt::Display for ProtocolFrameError {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Self::BufferTooSmall => formatter.write_str("ArkSync frame buffer is too small"),
-            Self::InvalidFrameMagic => formatter.write_str("invalid ArkSync frame magic"),
-            Self::UnsupportedVersion(version) => {
-                write!(formatter, "unsupported ArkSync protocol version {version}")
-            }
-            Self::Postcard(error) => write!(formatter, "invalid ArkSync Postcard payload: {error}"),
-        }
-    }
-}
-
-impl From<postcard::Error> for ProtocolFrameError {
-    fn from(value: postcard::Error) -> Self {
-        Self::Postcard(value)
-    }
 }
 
 /// Encodes one complete ArkSync envelope into a caller-provided bounded buffer.

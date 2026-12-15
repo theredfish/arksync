@@ -292,7 +292,9 @@ name = "arksync-protocol"
 version = "0.1.0"
 dependencies = [
  "arksync-event-router",
+ "arksync-macros",
  "chrono",
+ "derive_more 2.1.1",
  "postcard",
  "serde",
 ]

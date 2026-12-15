@@ -17,7 +17,9 @@ pub enum KnotMessage {
     Con(KnotPayload),
     /// Sent once, without an ACK or a response.
     Non(KnotPayload),
-    /// Never acknowledged. May carry the result of processing a CON.
+    /// Replies to a CON using its event ID and may include the processing result.
+    /// The receiver never sends an ACK for this ACK. For example, after
+    /// [`KnotAck::Hello`], the Knot reports the configuration outcome in a new CON.
     Ack(KnotAck),
 }
 
