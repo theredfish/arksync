@@ -17,6 +17,7 @@ arksync-event-router.workspace = true
 arksync-utils = { workspace = true, features = ["std"] }
 chrono.workspace = true
 critical-section = { version = "1", default-features = false }
+derive_more = { workspace = true, features = ["from_str"] }
 eyre.workspace = true
 log.workspace = true
 rand = { workspace = true, default-features = false, features = ["small_rng"] }

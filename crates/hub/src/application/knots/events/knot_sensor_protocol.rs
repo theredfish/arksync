@@ -8,9 +8,10 @@ use arksync_protocol::knot::{
     KnotMeasurementUnit, KnotSensorConnection, KnotSensorDescriptor, KnotSensorKind,
     KnotSensorMessage,
 };
+use arksync_sensor::core::MeasurementUnit;
 use arksync_sensor::device_uid::DeviceUid;
 use arksync_sensor::infrastructure::events::{
-    MeasuredSensor, MeasurementUnit, SensorConnectionMetadata, SensorEvent, SensorMeasurement,
+    MeasuredSensor, SensorConnectionMetadata, SensorEvent, SensorMeasurement,
     SensorMeasurementRecorded, SensorProvisioned, SensorProvisioningConflict, SerialSensorPlugged,
 };
 use arksync_sensor::serial_port::SerialPortMetadata;

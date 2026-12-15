@@ -4,10 +4,9 @@
 
 use arksync_knot::domain::{KnotEventSource, KnotId};
 use arksync_macros::UuidV4;
+use arksync_sensor::core::MeasurementUnit;
 use arksync_sensor::device_uid::DeviceUid;
-use arksync_sensor::infrastructure::events::{
-    MeasurementUnit, SensorConnectionMetadata, SensorKind,
-};
+use arksync_sensor::infrastructure::events::{SensorConnectionMetadata, SensorKind};
 use arksync_sensor::serial_port::SerialPortMetadata;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

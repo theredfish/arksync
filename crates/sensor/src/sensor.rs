@@ -9,11 +9,12 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::{interval, Duration, Instant};
 
+use crate::core::MeasurementUnit;
 use crate::device_uid::DeviceUid;
 use crate::error::{Result, SensorError};
 use crate::i2c_bus::I2cConnection;
 use crate::infrastructure::events::{
-    MeasuredSensor, MeasurementUnit, SensorConnectionMetadata, SensorKind, SensorMeasurement,
+    MeasuredSensor, SensorConnectionMetadata, SensorKind, SensorMeasurement,
     SensorMeasurementRecorded,
 };
 use crate::serial_port::SerialPortMetadata;

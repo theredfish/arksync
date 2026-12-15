@@ -4,7 +4,7 @@
 
 use sqlx::PgExecutor;
 
-use super::sensor_measurement_definitions::{measurement_unit_as_str, SensorMeasurementRecord};
+use super::sensor_measurement_definitions::SensorMeasurementRecord;
 use crate::domain::{SensorId, SensorMeasurement};
 use crate::infrastructure::store::sensor_kind_as_str;
 use arksync_event_router::EventId;
@@ -54,7 +54,7 @@ pub async fn insert_sensor_measurement(
     .bind(knot_id.uuid_v4())
     .bind(measurement.sensor_id.uuid_v4())
     .bind(sensor_kind_as_str(measurement.kind))
-    .bind(measurement_unit_as_str(measurement.unit))
+    .bind(measurement.unit.as_str())
     .bind(measurement.value)
     .bind(measurement.measured_at)
     .bind(measurement.received_at)

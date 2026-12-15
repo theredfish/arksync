@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+use crate::core::MeasurementUnit;
 use crate::serial_port::SerialPortMetadata;
 use alloc::string::String;
 use chrono::{DateTime, Utc};
@@ -37,11 +38,4 @@ pub struct SensorMeasurement {
     pub unit: MeasurementUnit,
     #[serde(with = "chrono::serde::ts_microseconds")]
     pub measured_at: DateTime<Utc>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MeasurementUnit {
-    Celsius,
-    Raw,
 }

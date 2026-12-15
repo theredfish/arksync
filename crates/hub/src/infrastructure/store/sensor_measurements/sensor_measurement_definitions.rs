@@ -5,7 +5,7 @@
 use crate::domain::SensorMeasurement;
 use crate::infrastructure::store::sensor_kind_from_str;
 use arksync_knot::domain::KnotEventSource;
-use arksync_sensor::infrastructure::events::MeasurementUnit;
+use arksync_sensor::core::MeasurementUnit;
 use arksync_utils::uuid::Uuid;
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
@@ -32,23 +32,9 @@ impl From<SensorMeasurementRecord> for SensorMeasurement {
             sensor_id: record.sensor_id.into(),
             kind: sensor_kind_from_str(&record.sensor_kind),
             value: record.value,
-            unit: measurement_unit_from_str(&record.unit),
+            unit: record.unit.parse().unwrap_or(MeasurementUnit::Raw),
             measured_at: record.measured_at,
             received_at: record.received_at,
         }
-    }
-}
-
-pub(super) fn measurement_unit_as_str(unit: MeasurementUnit) -> &'static str {
-    match unit {
-        MeasurementUnit::Celsius => "celsius",
-        MeasurementUnit::Raw => "raw",
-    }
-}
-
-fn measurement_unit_from_str(unit: &str) -> MeasurementUnit {
-    match unit {
-        "celsius" => MeasurementUnit::Celsius,
-        _ => MeasurementUnit::Raw,
     }
 }

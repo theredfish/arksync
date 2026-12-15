@@ -307,6 +307,7 @@ dependencies = [
  "arksync-utils",
  "chrono",
  "critical-section",
+ "derive_more 2.1.1",
  "eyre",
  "log",
  "rand 0.9.4",
