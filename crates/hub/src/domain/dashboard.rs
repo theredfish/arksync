@@ -4,6 +4,7 @@
 
 use crate::domain::SensorId;
 use arksync_macros::UuidV4;
+use arksync_utils::uuid::new_v4;
 use derive_more::{Display, FromStr};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -51,7 +52,7 @@ impl Dashboard {
         }
 
         Ok(Self {
-            id: DashboardId::new(),
+            id: new_v4().into(),
             name,
         })
     }
@@ -89,7 +90,7 @@ impl DashboardComponent {
         }
 
         Ok(Self {
-            id: DashboardComponentId::new(),
+            id: new_v4().into(),
             dashboard_id,
             sensor_id,
             component_kind,

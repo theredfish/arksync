@@ -6,7 +6,7 @@ license.workspace = true
 
 [features]
 default = ["uuid-v4"]
-uuid-v4 = ["arksync-ids/uuid-v4", "arksync-utils/uuid-v4"]
+uuid-v4 = ["arksync-ids/uuid-v4"]
 
 [dependencies]
 arksync-config = { workspace = true, features = ["std"] }
@@ -17,7 +17,7 @@ arksync-knot = { workspace = true, features = ["knot-tokio-runtime", "uuid-v4"] 
 arksync-protocol.workspace = true
 arksync-macros.workspace = true
 arksync-sensor.workspace = true
-arksync-utils = { workspace = true, features = ["std"] }
+arksync-utils = { workspace = true, features = ["uuid-v4"] }
 chrono.workspace = true
 derive_more = { workspace = true, features = ["display", "from", "from_str", "std"] }
 eyre.workspace = true
