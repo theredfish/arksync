@@ -12,7 +12,7 @@ arksync-event-router.workspace = true
 arksync-ids.workspace = true
 arksync-macros.workspace = true
 chrono.workspace = true
-derive_more = { workspace = true, features = ["from"] }
+derive_more = { workspace = true, features = ["display", "from"] }
 postcard = { version = "1", default-features = false }
 serde = { workspace = true, features = ["alloc"] }
 

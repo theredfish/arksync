@@ -5,6 +5,7 @@
 use arksync_event_router::EventId;
 use arksync_protocol::knot::KnotEnvelope;
 use arksync_protocol::ArkSyncActor;
+use sqlx::types::Text;
 use sqlx::{PgExecutor, PgTransaction};
 
 #[arksync_macros::error]
@@ -33,8 +34,8 @@ pub enum KnotMessageReceiptOutcome {
 /// Attempts to insert the incoming envelope under its own [`EventId`].
 /// For an ACK, the key is the ACK envelope's ID. The ID in its payload refers
 /// to the original CON.
-/// The `message_kind` column records the incoming delivery kind (`con`, `non`
-/// or `ack`) from [`KnotMessage::delivery_kind_name`](arksync_protocol::knot::KnotMessage::delivery_kind_name).
+/// The `message_kind` column stores the `Display` label of the incoming
+/// [`KnotMessage`](arksync_protocol::knot::KnotMessage) (`con`, `non` or `ack`).
 ///
 /// For example, when a Knot sends a CON containing two measurements, the Hub
 /// inserts one receipt, writes both measurements and saves the `KnotAck::Processed`
@@ -65,7 +66,7 @@ pub async fn record_knot_message_receipt(
     )
     .bind(event.id.uuid_v4())
     .bind(hardware_uid)
-    .bind(event.payload.delivery_kind_name())
+    .bind(Text(&event.payload))
     .bind(&received_envelope)
     .execute(&mut **txn)
     .await?;
