@@ -4,18 +4,20 @@
 
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use arksync_ids::{ActuatorId, SensorId};
 
 use crate::application::protocol::{
     ActuatorConfig, ActuatorMessage, ActuatorRuntimeStatus, ActuatorStateChanged, AddActuator,
     ConfigApplied, ConfigRejected, RemoveActuator, RuntimeStatus,
 };
 use crate::rule_engine::{RuleEngine, SensorValue};
-use arksync_bus::{EventEnvelope, EventId, EventProducer, Timestamp};
+use arksync_event_router::{EventEnvelope, EventId, EventPublisher};
+use chrono::{DateTime, Utc};
 
 pub struct ActuatorService<'bus> {
     configs: Vec<ActuatorConfig>,
     rule_engine: RuleEngine,
-    event_producer: Option<EventProducer<'bus, ActuatorMessage>>,
+    event_publisher: Option<EventPublisher<'bus, ActuatorMessage>>,
     event_counter: u128,
 }
 
@@ -30,16 +32,16 @@ impl<'bus> ActuatorService<'bus> {
         Self {
             configs: Vec::new(),
             rule_engine: RuleEngine::new(),
-            event_producer: None,
+            event_publisher: None,
             event_counter: 0,
         }
     }
 
-    pub fn with_event_producer(
+    pub fn with_event_publisher(
         mut self,
-        event_producer: EventProducer<'bus, ActuatorMessage>,
+        event_publisher: EventPublisher<'bus, ActuatorMessage>,
     ) -> Self {
-        self.event_producer = Some(event_producer);
+        self.event_publisher = Some(event_publisher);
         self
     }
 
@@ -47,7 +49,7 @@ impl<'bus> ActuatorService<'bus> {
         &self.configs
     }
 
-    pub fn handle_message(&mut self, message: ActuatorMessage, occurred_at: Timestamp) {
+    pub fn handle_message(&mut self, message: ActuatorMessage, occurred_at: DateTime<Utc>) {
         match message {
             ActuatorMessage::AddActuator(command) => self.add_actuator(command, occurred_at),
             ActuatorMessage::EnableActuator(command) => {
@@ -66,9 +68,9 @@ impl<'bus> ActuatorService<'bus> {
 
     pub fn observe_sensor_value(
         &mut self,
-        sensor_id: alloc::string::String,
+        sensor_id: SensorId,
         value: f64,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
     ) {
         let decisions = self.rule_engine.evaluate(&SensorValue { sensor_id, value });
         if decisions.is_empty() {
@@ -92,8 +94,8 @@ impl<'bus> ActuatorService<'bus> {
         self.emit_runtime_status(occurred_at);
     }
 
-    fn add_actuator(&mut self, command: AddActuator, occurred_at: Timestamp) {
-        let config_id = command.config.config_id.clone();
+    fn add_actuator(&mut self, command: AddActuator, occurred_at: DateTime<Utc>) {
+        let config_id = command.config.config_id;
         let version = command.config.version;
 
         if let Some(config) = self
@@ -122,10 +124,10 @@ impl<'bus> ActuatorService<'bus> {
 
     fn set_enabled(
         &mut self,
-        config_id: alloc::string::String,
+        config_id: ActuatorId,
         version: u64,
         enabled: bool,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
     ) {
         let Some(config) = self
             .configs
@@ -152,7 +154,7 @@ impl<'bus> ActuatorService<'bus> {
         self.apply_config(config_id, version, occurred_at);
     }
 
-    fn remove_actuator(&mut self, command: RemoveActuator, occurred_at: Timestamp) {
+    fn remove_actuator(&mut self, command: RemoveActuator, occurred_at: DateTime<Utc>) {
         let Some(index) = self
             .configs
             .iter()
@@ -172,12 +174,7 @@ impl<'bus> ActuatorService<'bus> {
         self.apply_config(removed.config_id, command.version, occurred_at);
     }
 
-    fn apply_config(
-        &mut self,
-        config_id: alloc::string::String,
-        version: u64,
-        occurred_at: Timestamp,
-    ) {
+    fn apply_config(&mut self, config_id: ActuatorId, version: u64, occurred_at: DateTime<Utc>) {
         self.emit(
             occurred_at,
             ActuatorMessage::ConfigApplied(ConfigApplied { config_id, version }),
@@ -187,10 +184,10 @@ impl<'bus> ActuatorService<'bus> {
 
     fn reject_config(
         &mut self,
-        config_id: alloc::string::String,
+        config_id: ActuatorId,
         version: u64,
         reason: &str,
-        occurred_at: Timestamp,
+        occurred_at: DateTime<Utc>,
     ) {
         self.emit(
             occurred_at,
@@ -203,7 +200,7 @@ impl<'bus> ActuatorService<'bus> {
         self.emit_runtime_status(occurred_at);
     }
 
-    fn emit_runtime_status(&mut self, occurred_at: Timestamp) {
+    fn emit_runtime_status(&mut self, occurred_at: DateTime<Utc>) {
         self.emit(
             occurred_at,
             ActuatorMessage::RuntimeStatus(RuntimeStatus {
@@ -212,7 +209,7 @@ impl<'bus> ActuatorService<'bus> {
                     .configs
                     .iter()
                     .map(|config| ActuatorRuntimeStatus {
-                        config_id: config.config_id.clone(),
+                        config_id: config.config_id,
                         version: config.version,
                         enabled: config.enabled,
                     })
@@ -226,12 +223,12 @@ impl<'bus> ActuatorService<'bus> {
         self.rule_engine.replace_actuator_configs(&self.configs);
     }
 
-    fn emit(&mut self, occurred_at: Timestamp, event: ActuatorMessage) {
+    fn emit(&mut self, occurred_at: DateTime<Utc>, event: ActuatorMessage) {
         self.event_counter = self.event_counter.wrapping_add(1);
-        let Some(event_producer) = &mut self.event_producer else {
+        let Some(event_publisher) = &mut self.event_publisher else {
             return;
         };
-        let _ = event_producer.publish(EventEnvelope::new_with_id(
+        let _ = event_publisher.publish(EventEnvelope::new_with_id(
             EventId::from_bytes(self.event_counter.to_be_bytes()),
             (),
             occurred_at,

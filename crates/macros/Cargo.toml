@@ -18,6 +18,7 @@ syn = { workspace = true, features = ["full"] }
 
 [dev-dependencies]
 arksync-utils.workspace = true
+derive_more = { workspace = true, features = ["from"] }
 serde.workspace = true
 uuid.workspace = true
 

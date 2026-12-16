@@ -3,23 +3,11 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use crate::application::HubActuatorError;
-use crate::infrastructure::store::KnotStoreError;
-use derive_more::From;
-use std::fmt;
+use crate::infrastructure::store::{KnotMessageStoreError, KnotStoreError};
 
-#[derive(Debug, From)]
+#[arksync_macros::error]
 pub enum HubKnotError {
     KnotStore(KnotStoreError),
+    KnotMessageStore(KnotMessageStoreError),
     HubActuator(HubActuatorError),
 }
-
-impl fmt::Display for HubKnotError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            HubKnotError::KnotStore(err) => write!(f, "knot store error: {err:?}"),
-            HubKnotError::HubActuator(err) => write!(f, "hub actuator error: {err}"),
-        }
-    }
-}
-
-impl std::error::Error for HubKnotError {}

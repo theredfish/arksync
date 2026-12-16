@@ -7,13 +7,17 @@ use arksync_knot::application::{
 };
 #[cfg(feature = "knot-nostd-runtime")]
 use {
-    arksync_actuator::application::protocol::{
-        ActuatorBackend, ActuatorConfig, ActuatorConnection, ActuatorDescriptor, ActuatorKind,
-        ActuatorProtocol, GpioActuatorConnection,
+    arksync_actuator::application::protocol::ActuatorMessage,
+    arksync_event_router::{EventEnvelope, EventRouter},
+    arksync_ids::{ActuatorId, ActuatorRuleId, KnotId, SensorId},
+    arksync_knot::application::knot_actuator_message,
+    arksync_protocol::knot::{
+        KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
+        KnotActuatorKind, KnotActuatorMessage, KnotActuatorProtocol, KnotActuatorRule,
+        KnotActuatorRuleAssertion, KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection,
+        KnotSensorBinding,
     },
-    arksync_bus::Timestamp,
-    arksync_knot::application::{KnotAck, KnotConfig, KnotMessage},
-    arksync_knot::domain::KnotId,
+    chrono::{DateTime, Utc},
 };
 
 fn serial_sensor(serial_number: &str) -> SerialSensor {
@@ -54,18 +58,18 @@ fn knot_runtime_rejects_duplicate_listening_commands() {
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
-fn actuator_config(config_id: &str) -> ActuatorConfig {
-    ActuatorConfig {
-        config_id: config_id.to_string(),
+fn actuator_config() -> KnotActuatorConfig {
+    KnotActuatorConfig {
+        config_id: ActuatorId::from_bytes([4; 16]),
         version: 1,
         enabled: true,
         device_uid: "relay-gpio17".to_string(),
-        actuator: ActuatorDescriptor {
-            id: "actuator-1".to_string(),
-            kind: ActuatorKind::Relay,
-            backend: ActuatorBackend::LinuxGpiod,
-            protocol: ActuatorProtocol::Gpio,
-            connection: ActuatorConnection::Gpio(GpioActuatorConnection {
+        actuator: KnotActuatorDescriptor {
+            id: ActuatorId::from_bytes([4; 16]),
+            kind: KnotActuatorKind::Relay,
+            backend: KnotActuatorBackend::LinuxGpiod,
+            protocol: KnotActuatorProtocol::Gpio,
+            connection: KnotActuatorConnection::Gpio(KnotGpioActuatorConnection {
                 pin: 17,
                 pin_scheme: Some("bcm".to_string()),
                 active_low: true,
@@ -78,49 +82,93 @@ fn actuator_config(config_id: &str) -> ActuatorConfig {
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
-fn timestamp() -> Timestamp {
-    Timestamp::from_unix_millis(1_780_000_000_000)
+fn timestamp() -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(1_780_000_000_000).unwrap()
+}
+
+#[cfg(feature = "knot-nostd-runtime")]
+fn config() -> KnotConfig {
+    KnotConfig {
+        version: 1,
+        knot_id: KnotId::from_bytes([2; 16]),
+        sensor_bindings: vec![],
+        actuator_configs: vec![actuator_config()],
+    }
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
 #[test]
-fn knot_runtime_applies_actuator_config_ack() {
-    let config = actuator_config("relay-config-1");
-    let mut runtime = KnotRuntime::new().with_hardware_uid("knot-rpi-1".to_string());
-
+fn knot_runtime_applies_protocol_config_and_keeps_its_assigned_identity() {
+    let mut runtime = KnotRuntime::new();
     runtime
-        .handle_knot_message(
-            KnotMessage::Ack(KnotAck {
-                config: KnotConfig {
-                    hardware_uid: "knot-rpi-1".to_string(),
-                    knot_id: KnotId::from_bytes([2; 16]),
-                    sensor_bindings: vec![],
-                    actuator_configs: vec![config.clone()],
-                },
-            }),
-            timestamp(),
-        )
+        .apply_actuator_config(config(), timestamp())
         .unwrap();
-
-    assert_eq!(runtime.actuator_configs(), &[config]);
+    let other = KnotConfig {
+        knot_id: KnotId::from_bytes([3; 16]),
+        actuator_configs: vec![],
+        ..config()
+    };
+    assert_eq!(
+        runtime.apply_actuator_config(other, timestamp()),
+        Err(KnotRuntimeError::KnotIdMismatch)
+    );
+    let [relay] = runtime.actuator_configs() else {
+        panic!("expected one relay");
+    };
+    assert_eq!(relay.config_id, ActuatorId::from_bytes([4; 16]));
+    assert_eq!(relay.version, 1);
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
 #[test]
-fn knot_runtime_rejects_actuator_config_for_another_hardware_uid() {
-    let mut runtime = KnotRuntime::new().with_hardware_uid("knot-rpi-1".to_string());
-    let result = runtime.handle_knot_message(
-        KnotMessage::Ack(KnotAck {
-            config: KnotConfig {
-                hardware_uid: "another-knot".to_string(),
-                knot_id: KnotId::from_bytes([2; 16]),
-                sensor_bindings: vec![],
-                actuator_configs: vec![actuator_config("relay-config-1")],
-            },
-        }),
-        timestamp(),
+fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
+    let mut config = config();
+    let sensor_id = SensorId::from_bytes([1; 16]);
+    config.sensor_bindings.push(KnotSensorBinding {
+        sensor_id,
+        device_uid: "probe".into(),
+    });
+    config.actuator_configs[0].rules.push(KnotActuatorRule {
+        rule_id: ActuatorRuleId::from_bytes([5; 16]),
+        version: 1,
+        enabled: true,
+        sensor_id,
+        assertion: KnotActuatorRuleAssertion::GreaterThanOrEqual { threshold: 40.0 },
+        effect: KnotActuatorRuleEffect::SetActiveWhenMatched {
+            active_when_matched: true,
+            active_when_unmatched: false,
+        },
+    });
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut router = EventRouter::new();
+    router.subscribe(move |event: &EventEnvelope<ActuatorMessage>| {
+        tx.send(knot_actuator_message(event.payload.clone()).unwrap())
+            .unwrap();
+        Ok(())
+    });
+    let mut runtime = KnotRuntime::new().with_actuator_event_publisher(router.publisher());
+    runtime.apply_actuator_config(config, timestamp()).unwrap();
+    assert_eq!(
+        rx.try_recv().unwrap(),
+        KnotActuatorMessage::ConfigApplied {
+            config_id: ActuatorId::from_bytes([4; 16]),
+            version: 1,
+        }
     );
-
-    assert_eq!(result, Err(KnotRuntimeError::KnotHardwareUidMismatch));
-    assert!(runtime.actuator_configs().is_empty());
+    let KnotActuatorMessage::RuntimeStatus { actuators } = rx.try_recv().unwrap() else {
+        panic!("expected actuator status");
+    };
+    assert_eq!(actuators[0].config_id, ActuatorId::from_bytes([4; 16]));
+    runtime.observe_actuator_sensor_device_value("probe", 41.0, timestamp());
+    assert_eq!(
+        rx.try_recv().unwrap(),
+        KnotActuatorMessage::StateChanged {
+            config_id: ActuatorId::from_bytes([4; 16]),
+            actuator_id: ActuatorId::from_bytes([4; 16]),
+            rule_id: ActuatorRuleId::from_bytes([5; 16]),
+            sensor_id,
+            sensor_value: 41.0,
+            active: true,
+        }
+    );
 }

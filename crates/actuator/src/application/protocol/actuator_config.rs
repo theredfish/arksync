@@ -3,12 +3,13 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::string::String;
+use arksync_ids::{ActuatorId, ActuatorRuleId, SensorId};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ActuatorConfig {
-    pub config_id: String,
+    pub config_id: ActuatorId,
     pub version: u64,
     pub enabled: bool,
     pub device_uid: String,
@@ -19,7 +20,7 @@ pub struct ActuatorConfig {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ActuatorDescriptor {
-    pub id: String,
+    pub id: ActuatorId,
     pub kind: ActuatorKind,
     pub backend: ActuatorBackend,
     pub protocol: ActuatorProtocol,
@@ -64,10 +65,10 @@ pub struct GpioActuatorConnection {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ActuatorRuleConfig {
-    pub rule_id: String,
+    pub rule_id: ActuatorRuleId,
     pub version: u64,
     pub enabled: bool,
-    pub sensor_id: String,
+    pub sensor_id: SensorId,
     pub assertion: ActuatorRuleAssertion,
     pub effect: ActuatorRuleEffect,
 }

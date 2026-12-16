@@ -5,5 +5,4 @@
 mod actuator_definitions;
 mod actuator_store;
 
-pub use actuator_definitions::*;
 pub use actuator_store::*;

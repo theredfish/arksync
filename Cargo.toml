@@ -4,9 +4,11 @@ members = [
     "crates/cli",
     "crates/config",
     "crates/db",
-    "crates/bus",
+    "crates/event-router",
     "crates/hub",
+    "crates/ids",
     "crates/knot",
+    "crates/protocol",
     "crates/macros",
     "crates/sensor",
     "crates/testing",
@@ -14,6 +16,7 @@ members = [
     "crates/utils",
     "src-tauri"
 ]
+default-members = ["src-tauri"]
 resolver = "2"
 
 [workspace.package]
@@ -24,20 +27,22 @@ license = "MPL-2.0"
 [workspace.dependencies]
 arksync-actuator = { path = "crates/actuator" }
 arksync-cli = { path = "crates/cli" }
-arksync-config = { path = "crates/config" }
+arksync-config = { path = "crates/config", default-features = false }
 arksync-db = { path = "crates/db" }
-arksync-bus = { path = "crates/bus" }
+arksync-event-router = { path = "crates/event-router" }
 arksync-hub = { path = "crates/hub" }
+arksync-ids = { path = "crates/ids", default-features = false }
 arksync-knot = { path = "crates/knot" }
+arksync-protocol = { path = "crates/protocol" }
 arksync-macros = { path = "crates/macros" }
 arksync-sensor = { path = "crates/sensor" }
 arksync-testing = { path = "crates/testing" }
 arksync-utils = { path = "crates/utils" }
 charming = { version = "0.6.0", features = ["wasm"] }
-chrono = "0.4"
+chrono = { version = "0.4.40", default-features = false, features = ["serde"] }
 clap = { version = "4.6.1", features = ["derive"] }
 console_error_panic_hook = "0.1.7"
-derive_more = "2.1.1"
+derive_more = { version = "2.1.1", default-features = false }
 eyre = "0.6.12"
 futures-util = "0.3"
 js-sys = "0.3"

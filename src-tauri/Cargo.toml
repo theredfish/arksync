@@ -20,10 +20,10 @@ tauri-build.workspace = true
 
 [dependencies]
 arksync-actuator = { workspace = true, features = ["linux-gpio"] }
-arksync-bus.workspace = true
 arksync-db.workspace = true
 arksync-hub.workspace = true
-chrono.workspace = true
+arksync-utils = { workspace = true, features = ["std"] }
+chrono = { workspace = true, features = ["clock"] }
 eyre.workspace = true
 log.workspace = true
 serde.workspace = true

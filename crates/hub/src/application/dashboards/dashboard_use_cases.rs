@@ -61,7 +61,7 @@ pub async fn create_dashboard_component(
     component: DashboardComponent,
 ) -> Result<DashboardComponent, HubDashboardError> {
     if let Some(sensor_id) = component.sensor_id {
-        let sensor = sensor_store::sensor_by_id(&mut **txn, sensor_id.uuid_v4()).await?;
+        let sensor = sensor_store::sensor_by_id(&mut **txn, sensor_id).await?;
         if component.refresh_interval_ms < sensor.measurement_interval_ms {
             return Err(HubDashboardError::InvalidRefreshInterval {
                 refresh_interval_ms: component.refresh_interval_ms,
@@ -81,16 +81,12 @@ pub async fn sensor_by_id(
     executor: impl PgExecutor<'_>,
     sensor_id: SensorId,
 ) -> Result<Sensor, HubDashboardError> {
-    Ok(sensor_store::sensor_by_id(executor, sensor_id.uuid_v4())
-        .await?
-        .into())
+    Ok(sensor_store::sensor_by_id(executor, sensor_id).await?)
 }
 
 pub async fn sensor_by_device_uid(
     executor: impl PgExecutor<'_>,
     device_uid: &str,
 ) -> Result<Sensor, HubDashboardError> {
-    Ok(sensor_store::sensor_by_device_uid(executor, device_uid)
-        .await?
-        .into())
+    Ok(sensor_store::sensor_by_device_uid(executor, device_uid).await?)
 }
