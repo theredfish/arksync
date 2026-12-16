@@ -158,7 +158,9 @@ The Knot captures `measured_at` when each sensor read completes. A batch can car
 
 Protocol V1 encodes `occurred_at` and `measured_at` as signed 64-bit counts of microseconds since the Unix epoch in Postcard frames and JSON receipts. This matches the resolution of `timestamptz`. The runtimes discard fractions of a microsecond so local delivery, wire transmission and replay preserve the same timestamps.
 
-The Hub commits the receipt, sensor registrations or measurements, and any response in one database transaction. It sends `Ack::Processed` after commit. When an event ID arrives again, the Hub compares the full decoded envelope with `received_envelope`. A match replays the original `response_envelope` if one exists. A mismatch is a conflict. NON sensor messages use the same deduplication and leave `response_envelope` empty.
+Suppose a Knot sends one CON containing two readings. The Hub inserts one row in `knot_message_receipts` under the message's `event_id`. In the same transaction it registers any new sensors, writes both readings and saves the `Ack::Processed` envelope on that row. The Hub sends the ACK after commit.
+
+If the ACK is lost, the Knot retries the same message. The Hub finds the existing row and compares the full decoded envelope with `received_envelope`. If they match, it resends the original `response_envelope` without inserting either reading again. Reusing the ID with different content produces a conflict. A NON sensor message also gets a receipt, with `response_envelope` set to NULL, so a duplicate produces neither additional readings nor a reply.
 
 An invalid sensor identity or non-finite measurement produces `Ack::Rejected(InvalidPayload)` for a CON. The whole batch rolls back, including its receipt and sensor registrations; the registry cache changes only after commit. Database failures remain retryable and produce no ACK.
 

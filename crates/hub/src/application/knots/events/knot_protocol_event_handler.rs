@@ -16,7 +16,7 @@ use crate::application::{handle_actuator_runtime_event, register_knot_hello, Hub
 use crate::application::{HubSensorEventEnvelope, SensorRegistry};
 use crate::config::CONFIG;
 use crate::infrastructure::store::{
-    claim_knot_message, knot_store, save_knot_message_response, KnotMessageClaim,
+    knot_store, record_knot_message_receipt, save_knot_message_response, KnotMessageReceiptOutcome,
 };
 
 use super::knot_sensor_protocol::{handle_knot_sensor_protocol, InvalidSensorPayload};
@@ -83,11 +83,11 @@ pub async fn handle_knot_protocol_event(
         .begin()
         .await
         .wrap_err("failed to begin Knot protocol transaction")?;
-    match claim_knot_message(&mut txn, event)
+    match record_knot_message_receipt(&mut txn, event)
         .await
         .wrap_err("failed to record Knot message receipt")?
     {
-        KnotMessageClaim::Replay(response) => {
+        KnotMessageReceiptOutcome::Duplicate { response } => {
             txn.rollback().await?;
             return Ok(KnotProtocolEventResult {
                 response,
@@ -99,11 +99,11 @@ pub async fn handle_knot_protocol_event(
                 },
             });
         }
-        KnotMessageClaim::Conflict => {
+        KnotMessageReceiptOutcome::Conflict => {
             txn.rollback().await?;
             return Ok(reject(KnotRejectionReason::ConfigurationConflict));
         }
-        KnotMessageClaim::New => {}
+        KnotMessageReceiptOutcome::New => {}
     }
     let mut result = accepted(event, response_event_id, responded_at);
     let mut sensor_effects = None;

@@ -19,6 +19,27 @@ use arksync_protocol::knot::{
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor};
 use chrono::{DateTime, Utc};
+use sqlx::types::Json;
+
+async fn assert_receipt(
+    pool: &arksync_testing::PgPool,
+    event: &KnotEnvelope,
+    expected_kind: &str,
+    expected_reply: Option<&KnotEnvelope>,
+) -> eyre::Result<()> {
+    let (kind, received, reply): (String, Json<KnotEnvelope>, Option<Json<KnotEnvelope>>) =
+        sqlx::query_as(
+            "select message_kind::text, received_envelope, response_envelope
+             from knot_message_receipts where event_id = $1",
+        )
+        .bind(event.id.uuid_v4())
+        .fetch_one(pool)
+        .await?;
+    assert_eq!(kind, expected_kind);
+    assert_eq!(&received.0, event);
+    assert_eq!(reply.as_deref(), expected_reply);
+    Ok(())
+}
 
 fn timestamp(unix_millis: i64) -> DateTime<Utc> {
     DateTime::from_timestamp_millis(unix_millis).unwrap()
@@ -443,6 +464,7 @@ async fn duplicate_measurement_batch_has_one_durable_effect(
     assert_eq!(first.sensor_events[1].occurred_at, second_measured_at);
     assert!(duplicate.sensor_events.is_empty());
     assert_eq!(duplicate.response, first.response);
+    assert_receipt(&pool, &event, "con", first.response.as_ref()).await?;
     assert_eq!(
         timestamps,
         vec![
@@ -805,6 +827,7 @@ async fn non_ingestion_is_silent_and_deduplicated(
     assert!(duplicate.accepted);
     assert!(first.response.is_none());
     assert!(duplicate.response.is_none());
+    assert_receipt(&pool, &event, "non", None).await?;
     assert_eq!(first.sensor_events.len(), 1);
     assert!(duplicate.sensor_events.is_empty());
     let count: i64 =
@@ -933,6 +956,7 @@ async fn configure_ack_commits_its_result_without_producing_another_ack(
             "an ACK must never be acknowledged"
         );
     }
+    assert_receipt(&pool, &event, "ack", None).await?;
     let record = knot_store::knot_by_hardware_uid(&pool, uid)
         .await
         .map_err(|error| eyre::eyre!("{error:?}"))?;
