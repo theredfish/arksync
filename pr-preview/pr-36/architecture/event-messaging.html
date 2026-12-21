@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-861f0bf2.js";
+            window.path_to_searchindex_js = "../searchindex-b72e4b0c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-736c1d48.js"></script>
@@ -312,7 +312,8 @@ Postcard-encoded envelope (32 bytes)
 <p>If the ACK is lost, the Knot retries the same message. The Hub finds the existing row and compares the full decoded envelope with <code>received_envelope</code>. If they match, it resends the original <code>response_envelope</code> without inserting either reading again. Reusing the ID with different content produces a conflict. A NON sensor message also gets a receipt, with <code>response_envelope</code> set to NULL, so a duplicate produces neither additional readings nor a reply.</p>
 <p>An invalid sensor identity or non-finite measurement produces <code>Ack::Rejected(InvalidPayload)</code> for a CON. The whole batch rolls back, including its receipt and sensor registrations; the registry cache changes only after commit. Database failures remain retryable and produce no ACK.</p>
 <h2 id="actuator-messages"><a class="header" href="#actuator-messages">Actuator Messages</a></h2>
-<p>The Hub includes actuator settings, rules, and sensor bindings in <code>KnotConfig</code>. The Hub uses the actuator’s <code>ActuatorId</code> as <code>config_id</code> and tracks revisions with <code>version</code>. A rule and its sensor binding share the same <code>SensorId</code>. The Knot maps that configuration to its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.</p>
+<p>The Hub includes actuator settings, rules, and sensor bindings in <code>KnotConfig</code>. Each <code>KnotActuatorConfig</code> identifies the actuator by <code>actuator.id</code> and the revision of its settings by <code>version</code>. The Knot uses that same ID as <code>actuator_id</code> in commands and reports. A rule and its sensor binding share the same <code>SensorId</code>.</p>
+<p>The Knot applies the settings through its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.</p>
 <p><code>KnotActuatorMessage::ConfigApplied</code> and <code>ConfigRejected</code> describe one actuator. They are separate from the control messages that confirm the whole Knot configuration. <code>StateChanged</code> reports a rule decision. Only feedback from a driver could confirm the physical relay state.</p>
 <p><code>RuntimeStatus</code> carries the enabled state and revision of each actuator. The Hub updates only actuators belonging to the reporting Knot at the stored revision. It commits the entire snapshot with the receipt before acknowledging it. A duplicate replays the original ACK without reapplying the snapshot.</p>
 <h2 id="retry-and-failure-semantics"><a class="header" href="#retry-and-failure-semantics">Retry And Failure Semantics</a></h2>
