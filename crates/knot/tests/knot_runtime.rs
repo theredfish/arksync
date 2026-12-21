@@ -7,15 +7,16 @@ use arksync_knot::application::{
 };
 #[cfg(feature = "knot-nostd-runtime")]
 use {
-    arksync_actuator::application::protocol::ActuatorMessage,
+    arksync_actuator::application::protocol::{ActuatorMessage, AddActuator, ConfigRejected},
     arksync_event_router::{EventEnvelope, EventId, EventRouter},
     arksync_ids::{ActuatorId, ActuatorRuleId, HubId, KnotId, SensorId},
     arksync_knot::application::knot_actuator_message,
     arksync_protocol::knot::{
-        KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
-        KnotActuatorKind, KnotActuatorMessage, KnotActuatorProtocol, KnotActuatorRule,
-        KnotActuatorRuleAssertion, KnotActuatorRuleEffect, KnotConfig, KnotControlMessage,
-        KnotEnvelope, KnotGpioActuatorConnection, KnotSensorBinding,
+        KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConfigApplied, KnotActuatorConnection,
+        KnotActuatorDescriptor, KnotActuatorKind, KnotActuatorMessage, KnotActuatorProtocol,
+        KnotActuatorRule, KnotActuatorRuleAssertion, KnotActuatorRuleEffect,
+        KnotActuatorStateChanged, KnotConfig, KnotControlMessage, KnotEnvelope,
+        KnotGpioActuatorConnection, KnotSensorBinding,
     },
     arksync_protocol::{decode_frame, encode_frame, ArkSyncActor},
     chrono::{DateTime, Utc},
@@ -115,13 +116,13 @@ fn actuator_config_and_state_frames_carry_the_actuator_id_once() {
             hardware_uid: "knot-1".into(),
         },
         timestamp(),
-        KnotActuatorMessage::StateChanged {
+        KnotActuatorMessage::StateChanged(KnotActuatorStateChanged {
             actuator_id,
             rule_id: ActuatorRuleId::from_bytes([6; 16]),
             sensor_id: SensorId::from_bytes([7; 16]),
             sensor_value: 41.0,
             active: true,
-        }
+        })
         .into(),
     );
 
@@ -216,7 +217,7 @@ fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
     let (tx, rx) = std::sync::mpsc::channel();
     let mut router = EventRouter::new();
     router.subscribe(move |event: &EventEnvelope<ActuatorMessage>| {
-        tx.send(knot_actuator_message(event.payload.clone()).unwrap())
+        tx.send(knot_actuator_message(&event.payload).unwrap())
             .unwrap();
         Ok(())
     });
@@ -224,10 +225,10 @@ fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
     runtime.apply_actuator_config(config, timestamp()).unwrap();
     assert_eq!(
         rx.try_recv().unwrap(),
-        KnotActuatorMessage::ConfigApplied {
+        KnotActuatorMessage::ConfigApplied(KnotActuatorConfigApplied {
             actuator_id,
             version: 1,
-        }
+        })
     );
     let KnotActuatorMessage::RuntimeStatus { actuators } = rx.try_recv().unwrap() else {
         panic!("expected actuator status");
@@ -236,12 +237,33 @@ fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
     runtime.observe_actuator_sensor_device_value("probe", 41.0, timestamp());
     assert_eq!(
         rx.try_recv().unwrap(),
-        KnotActuatorMessage::StateChanged {
+        KnotActuatorMessage::StateChanged(KnotActuatorStateChanged {
             actuator_id,
             rule_id: ActuatorRuleId::from_bytes([5; 16]),
             sensor_id,
             sensor_value: 41.0,
             active: true,
-        }
+        })
+    );
+}
+
+#[cfg(feature = "knot-nostd-runtime")]
+#[test]
+fn actuator_commands_stay_local_and_rejections_keep_their_reason() {
+    let actuator_id = ActuatorId::from_bytes([4; 16]);
+    let command = ActuatorMessage::AddActuator(AddActuator {
+        config: actuator_config(actuator_id, 17),
+    });
+    assert_eq!(knot_actuator_message(&command), None);
+
+    let rejection = ConfigRejected {
+        actuator_id,
+        version: 1,
+        reason: "stale configuration".into(),
+    };
+    let event = ActuatorMessage::ConfigRejected(rejection.clone());
+    assert_eq!(
+        knot_actuator_message(&event),
+        Some(KnotActuatorMessage::ConfigRejected(rejection))
     );
 }

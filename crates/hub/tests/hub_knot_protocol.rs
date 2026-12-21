@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_event_router::{EventEnvelope, EventId};
+use arksync_event_router::{EventEnvelope, EventId, PostcardDecode, PostcardEncode};
 use arksync_hub::infrastructure::store::knot_store;
 use arksync_hub::{
     ensure_local_demo_temperature_relay_rule, handle_knot_protocol_event,
@@ -18,6 +18,7 @@ use arksync_protocol::knot::{
 };
 use arksync_protocol::{decode_frame, encode_frame, ArkSyncActor};
 use chrono::{DateTime, Utc};
+use serde_json::json;
 use sqlx::types::Json;
 
 async fn assert_receipt(
@@ -978,6 +979,45 @@ async fn configure_ack_commits_its_result_without_producing_another_ack(
     assert!(!result.accepted);
     assert!(result.acknowledged.is_none());
     assert!(result.response.is_none());
+    Ok(())
+}
+
+#[test]
+fn v1_actuator_reports_keep_their_postcard_bytes_and_receipt_json() -> eyre::Result<()> {
+    let actuator_id = [1_u8; 16];
+    let rule_id = [2_u8; 16];
+    let sensor_id = [3_u8; 16];
+    let reports = [
+        (
+            json!({"ConfigApplied": {"actuator_id": actuator_id, "version": 7}}),
+            [&[0][..], &actuator_id, &[7]].concat(),
+        ),
+        (
+            json!({"ConfigRejected": {"actuator_id": actuator_id, "version": 6, "reason": "stale"}}),
+            [&[1][..], &actuator_id, &[6, 5], b"stale"].concat(),
+        ),
+        (
+            json!({"StateChanged": {
+                "actuator_id": actuator_id, "rule_id": rule_id, "sensor_id": sensor_id,
+                "sensor_value": 41.0, "active": true
+            }}),
+            [
+                &[3][..],
+                &actuator_id,
+                &rule_id,
+                &sensor_id,
+                &41.0_f64.to_le_bytes(),
+                &[1],
+            ]
+            .concat(),
+        ),
+    ];
+    for (json, bytes) in reports {
+        let report = KnotActuatorMessage::decode_postcard(&bytes).unwrap();
+        assert_eq!(serde_json::to_value(&report)?, json);
+        let stored: KnotActuatorMessage = serde_json::from_value(json)?;
+        assert_eq!(stored.encode_postcard(&mut [0; 64]).unwrap(), &bytes[..]);
+    }
     Ok(())
 }
 

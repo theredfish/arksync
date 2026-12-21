@@ -2,32 +2,18 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use alloc::{string::String, vec::Vec};
-pub use arksync_device_model::actuator::ActuatorRuntimeStatus as KnotActuatorStatus;
-use arksync_ids::{ActuatorId, ActuatorRuleId, SensorId};
+use alloc::vec::Vec;
+pub use arksync_device_model::actuator::{
+    ActuatorRuntimeStatus as KnotActuatorStatus, ActuatorStateChanged as KnotActuatorStateChanged,
+    ConfigApplied as KnotActuatorConfigApplied, ConfigRejected as KnotActuatorConfigRejected,
+};
 use serde::{Deserialize, Serialize};
 
 /// Reports from the Knot's actuator service. The Hub sends settings in `KnotConfig`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum KnotActuatorMessage {
-    ConfigApplied {
-        actuator_id: ActuatorId,
-        version: u64,
-    },
-    ConfigRejected {
-        actuator_id: ActuatorId,
-        version: u64,
-        reason: String,
-    },
-    RuntimeStatus {
-        actuators: Vec<KnotActuatorStatus>,
-    },
-    /// Decision made by a rule, independent of physical driver feedback.
-    StateChanged {
-        actuator_id: ActuatorId,
-        rule_id: ActuatorRuleId,
-        sensor_id: SensorId,
-        sensor_value: f64,
-        active: bool,
-    },
+    ConfigApplied(KnotActuatorConfigApplied),
+    ConfigRejected(KnotActuatorConfigRejected),
+    RuntimeStatus { actuators: Vec<KnotActuatorStatus> },
+    StateChanged(KnotActuatorStateChanged),
 }

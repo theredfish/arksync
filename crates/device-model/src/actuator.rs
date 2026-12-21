@@ -113,3 +113,28 @@ pub struct ActuatorRuntimeStatus {
     /// Whether this actuator is currently enabled in the runtime.
     pub enabled: bool,
 }
+
+/// The Knot applied the indicated revision to one actuator.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfigApplied {
+    pub actuator_id: ActuatorId,
+    pub version: u64,
+}
+
+/// The Knot rejected the indicated revision for one actuator.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConfigRejected {
+    pub actuator_id: ActuatorId,
+    pub version: u64,
+    pub reason: String,
+}
+
+/// Decision made by a rule, independent of physical driver feedback.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActuatorStateChanged {
+    pub actuator_id: ActuatorId,
+    pub rule_id: ActuatorRuleId,
+    pub sensor_id: SensorId,
+    pub sensor_value: f64,
+    pub active: bool,
+}

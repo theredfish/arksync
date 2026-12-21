@@ -37,7 +37,7 @@ impl TokioKnotActuatorService {
             Ok(())
         });
         router.subscribe(move |event: &EventEnvelope<ActuatorMessage>| {
-            let Some(message) = knot_actuator_message(event.payload.clone()) else {
+            let Some(message) = knot_actuator_message(&event.payload) else {
                 return Ok(());
             };
             self.session

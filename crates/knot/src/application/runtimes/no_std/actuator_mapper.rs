@@ -6,27 +6,16 @@ use arksync_actuator::application::protocol::ActuatorMessage;
 use arksync_protocol::knot::KnotActuatorMessage;
 
 /// Map observations to the wire contract. Local commands never leave the Knot.
-pub fn knot_actuator_message(event: ActuatorMessage) -> Option<KnotActuatorMessage> {
+pub fn knot_actuator_message(event: &ActuatorMessage) -> Option<KnotActuatorMessage> {
     Some(match event {
-        ActuatorMessage::ConfigApplied(applied) => KnotActuatorMessage::ConfigApplied {
-            actuator_id: applied.actuator_id,
-            version: applied.version,
-        },
-        ActuatorMessage::ConfigRejected(rejected) => KnotActuatorMessage::ConfigRejected {
-            actuator_id: rejected.actuator_id,
-            version: rejected.version,
-            reason: rejected.reason,
-        },
+        ActuatorMessage::ConfigApplied(applied) => KnotActuatorMessage::ConfigApplied(*applied),
+        ActuatorMessage::ConfigRejected(rejected) => {
+            KnotActuatorMessage::ConfigRejected(rejected.clone())
+        }
         ActuatorMessage::RuntimeStatus(snapshot) => KnotActuatorMessage::RuntimeStatus {
-            actuators: snapshot.actuators,
+            actuators: snapshot.actuators.clone(),
         },
-        ActuatorMessage::ActuatorStateChanged(state) => KnotActuatorMessage::StateChanged {
-            actuator_id: state.actuator_id,
-            rule_id: state.rule_id,
-            sensor_id: state.sensor_id,
-            sensor_value: state.sensor_value,
-            active: state.active,
-        },
+        ActuatorMessage::ActuatorStateChanged(state) => KnotActuatorMessage::StateChanged(*state),
         ActuatorMessage::AddActuator(_)
         | ActuatorMessage::EnableActuator(_)
         | ActuatorMessage::DisableActuator(_)

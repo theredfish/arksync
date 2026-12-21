@@ -18,30 +18,27 @@ pub(crate) async fn handle_actuator_runtime_event(
         Err(error) => return Err(error.into()),
     };
     match event {
-        KnotActuatorMessage::ConfigApplied {
-            actuator_id,
-            version,
-        } => {
-            log::info!("Knot {hardware_uid} applied configuration for actuator_id={actuator_id} version={version}");
+        KnotActuatorMessage::ConfigApplied(report) => {
+            log::info!(
+                "Knot {hardware_uid} applied configuration for actuator_id={} version={}",
+                report.actuator_id,
+                report.version
+            );
         }
-        KnotActuatorMessage::ConfigRejected {
-            actuator_id,
-            version,
-            reason,
-        } => {
-            log::error!("Knot {hardware_uid} rejected configuration for actuator_id={actuator_id} version={version} reason={reason}");
+        KnotActuatorMessage::ConfigRejected(report) => {
+            log::error!(
+                "Knot {hardware_uid} rejected configuration for actuator_id={} version={} reason={}",
+                report.actuator_id, report.version, report.reason
+            );
         }
-        KnotActuatorMessage::StateChanged {
-            actuator_id,
-            rule_id,
-            sensor_id,
-            sensor_value,
-            active,
-        } => {
-            if !sensor_value.is_finite() {
+        KnotActuatorMessage::StateChanged(report) => {
+            if !report.sensor_value.is_finite() {
                 return Err(HubActuatorError::InvalidReport);
             }
-            log::info!("Knot {hardware_uid} actuator decision actuator_id={actuator_id} rule_id={rule_id} sensor_id={sensor_id} value={sensor_value} active={active}");
+            log::info!(
+                "Knot {hardware_uid} actuator decision actuator_id={} rule_id={} sensor_id={} value={} active={}",
+                report.actuator_id, report.rule_id, report.sensor_id, report.sensor_value, report.active
+            );
         }
         KnotActuatorMessage::RuntimeStatus { actuators } => {
             for status in actuators {
