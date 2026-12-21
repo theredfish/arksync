@@ -5,7 +5,9 @@
 use sqlx::PgExecutor;
 
 use super::actuator_definitions::ActuatorRecord;
-use crate::domain::{Actuator, ActuatorId, ActuatorRule, RelayActuator, SensorId};
+use crate::domain::{
+    Actuator, ActuatorId, ActuatorKind, ActuatorProtocol, ActuatorRule, RelayActuator, SensorId,
+};
 use arksync_knot::domain::KnotId;
 use arksync_utils::uuid::Uuid;
 
@@ -151,21 +153,7 @@ pub async fn insert_relay_actuator(
             channels,
             model
         )
-        values (
-            $1,
-            $2,
-            $3,
-            'relay',
-            $4,
-            'gpio',
-            $5,
-            $6,
-            $7,
-            $8,
-            $9,
-            $10,
-            $11
-        )
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         returning
             id,
             knot_id,
@@ -186,7 +174,9 @@ pub async fn insert_relay_actuator(
     .bind(actuator.knot_id.uuid_v4())
     .bind(&actuator.device_uid)
     .bind(&actuator.display_name)
+    .bind(ActuatorKind::Relay)
     .bind(actuator.backend)
+    .bind(ActuatorProtocol::Gpio)
     .bind(actuator.config_version)
     .bind(actuator.enabled)
     .bind(i32::from(actuator.connection.pin))

@@ -4,11 +4,10 @@
 
 use arksync_event_router::{EventEnvelope, EventId};
 use arksync_hub::infrastructure::store::knot_store;
-use arksync_hub::KnotConfigStatus;
 use arksync_hub::{
     ensure_local_demo_temperature_relay_rule, handle_knot_protocol_event,
     knot_protocol_config_for_hardware_uid, list_knots, list_sensors, setup_local_station,
-    SensorRegistry,
+    ActuatorBackend, ActuatorKind, ActuatorProtocol, KnotConfigStatus, SensorRegistry,
 };
 use arksync_protocol::knot::{
     KnotAck, KnotActuatorMessage, KnotActuatorStatus, KnotCapabilities, KnotConfigApplied,
@@ -999,6 +998,9 @@ async fn actuator_reports_are_scoped_to_the_knot_and_replayed_without_overwritin
     let mut txn = pool.begin().await?;
     let relay =
         ensure_local_demo_temperature_relay_rule(&mut txn, sensor.knot_id, sensor.id).await?;
+    assert_eq!(relay.kind, ActuatorKind::Relay);
+    assert_eq!(relay.backend, ActuatorBackend::LinuxGpiod);
+    assert_eq!(relay.protocol, ActuatorProtocol::Gpio);
     knot_store::increment_knot_config_version(&mut *txn, sensor.knot_id).await?;
     let config = knot_protocol_config_for_hardware_uid(&mut txn, uid).await?;
     txn.commit().await?;
