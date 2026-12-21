@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use chrono::Utc;
+use arksync_utils::time::now_utc_micros;
 use std::sync::Mutex;
 
 use crate::core::temperature::DynamicRange;
@@ -119,7 +119,7 @@ where
 
     fn record_measurement(&self, value: f64) {
         let mut data = self.data().lock().expect("sensor info mutex poisoned");
-        let now = Utc::now();
+        let now = now_utc_micros();
 
         if let Some(reason) = EzoSensor::check_measurement(self, value) {
             data.consecutive_failures += 1;
@@ -149,7 +149,7 @@ where
 
     fn record_error(&self, err: &SensorError) {
         let mut data = self.data().lock().expect("sensor info mutex poisoned");
-        let now = Utc::now();
+        let now = now_utc_micros();
         data.consecutive_failures += 1;
 
         let next_state = if data.consecutive_failures >= UNREACHABLE_FAILURE_THRESHOLD {
@@ -171,7 +171,7 @@ where
         if data.state != SensorState::Unplugged {
             data.state = SensorState::Unplugged;
             data.state_reason = SensorStateReason::Unplugged;
-            data.state_since = Utc::now();
+            data.state_since = now_utc_micros();
         }
     }
 }

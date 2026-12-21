@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select\n            id,\n            actuator_id,\n            sensor_id,\n            name,\n            config_version,\n            enabled,\n            threshold,\n            active_when_matched,\n            active_when_unmatched\n        from actuator_rules\n        where actuator_id = $1\n            and sensor_id = $2\n            and name = $3\n            and deleted_at is null\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "actuator_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "sensor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "config_version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "threshold",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 7,
+        "name": "active_when_matched",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "active_when_unmatched",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "52aed6ea82292291ebcdd2037fcd8714375058a934aaec6bb74d1b8b6251bdfc"
+}

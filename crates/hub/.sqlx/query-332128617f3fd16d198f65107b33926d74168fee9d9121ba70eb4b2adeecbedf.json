@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        update knots\n        set\n            desired_cfg_version = desired_cfg_version + 1,\n            desired_cfg_status = 'pending',\n            desired_cfg_error = null\n        where id = $1\n            and deleted_at is null\n        returning desired_cfg_version\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "desired_cfg_version",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "332128617f3fd16d198f65107b33926d74168fee9d9121ba70eb4b2adeecbedf"
+}

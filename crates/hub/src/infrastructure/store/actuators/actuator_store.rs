@@ -3,30 +3,23 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use sqlx::PgExecutor;
-use std::fmt;
 
-use crate::infrastructure::store::{
-    ActuatorRecord, ActuatorRuleRecord, NewActuatorRecord, NewActuatorRuleRecord,
+use super::actuator_definitions::ActuatorRecord;
+use crate::domain::{
+    Actuator, ActuatorId, ActuatorKind, ActuatorProtocol, ActuatorRule, RelayActuator, SensorId,
 };
+use arksync_knot::domain::KnotId;
+use arksync_utils::uuid::Uuid;
 
-#[derive(Debug)]
+#[arksync_macros::error]
 pub enum ActuatorStoreError {
     NotFound,
     AlreadyExists,
+    #[from(skip)]
+    InvalidGpioPin(Uuid),
+    #[from(skip)]
     Database(sqlx::Error),
 }
-
-impl fmt::Display for ActuatorStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotFound => f.write_str("actuator not found"),
-            Self::AlreadyExists => f.write_str("actuator already exists"),
-            Self::Database(err) => write!(f, "actuator database error: {err}"),
-        }
-    }
-}
-
-impl std::error::Error for ActuatorStoreError {}
 
 impl From<sqlx::Error> for ActuatorStoreError {
     fn from(err: sqlx::Error) -> Self {
@@ -42,17 +35,18 @@ impl From<sqlx::Error> for ActuatorStoreError {
 
 pub async fn list_actuators(
     executor: impl PgExecutor<'_>,
-) -> Result<Vec<ActuatorRecord>, ActuatorStoreError> {
-    let actuators = sqlx::query_as(
+) -> Result<Vec<Actuator>, ActuatorStoreError> {
+    let actuators = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         select
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
-            kind::text,
-            backend::text,
-            protocol::text,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -67,23 +61,24 @@ pub async fn list_actuators(
     .fetch_all(executor)
     .await?;
 
-    Ok(actuators)
+    actuators.into_iter().map(Actuator::try_from).collect()
 }
 
-pub async fn list_actuators_by_station_knot_id(
+pub async fn list_actuators_by_knot_id(
     executor: impl PgExecutor<'_>,
-    station_knot_id: arksync_utils::uuid::Uuid,
-) -> Result<Vec<ActuatorRecord>, ActuatorStoreError> {
-    let actuators = sqlx::query_as(
+    knot_id: KnotId,
+) -> Result<Vec<Actuator>, ActuatorStoreError> {
+    let actuators = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         select
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
-            kind::text,
-            backend::text,
-            protocol::text,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -92,32 +87,33 @@ pub async fn list_actuators_by_station_knot_id(
             channels,
             model
         from actuators
-        where station_knot_id = $1
+        where knot_id = $1
             and deleted_at is null
         "#,
+        knot_id.uuid_v4(),
     )
-    .bind(station_knot_id)
     .fetch_all(executor)
     .await?;
 
-    Ok(actuators)
+    actuators.into_iter().map(Actuator::try_from).collect()
 }
 
-pub async fn actuator_by_station_knot_id_and_device_uid(
+pub async fn actuator_by_knot_id_and_device_uid(
     executor: impl PgExecutor<'_>,
-    station_knot_id: arksync_utils::uuid::Uuid,
+    knot_id: KnotId,
     device_uid: &str,
-) -> Result<ActuatorRecord, ActuatorStoreError> {
-    let actuator = sqlx::query_as(
+) -> Result<Actuator, ActuatorStoreError> {
+    let actuator = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         select
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
-            kind::text,
-            backend::text,
-            protocol::text,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -126,27 +122,28 @@ pub async fn actuator_by_station_knot_id_and_device_uid(
             channels,
             model
         from actuators
-        where station_knot_id = $1
+        where knot_id = $1
             and device_uid = $2
             and deleted_at is null
         "#,
+        knot_id.uuid_v4(),
+        device_uid,
     )
-    .bind(station_knot_id)
-    .bind(device_uid)
     .fetch_optional(executor)
     .await?;
 
-    actuator.ok_or(ActuatorStoreError::NotFound)
+    actuator.ok_or(ActuatorStoreError::NotFound)?.try_into()
 }
 
-pub async fn insert_actuator(
+pub async fn insert_relay_actuator(
     executor: impl PgExecutor<'_>,
-    actuator: &NewActuatorRecord,
-) -> Result<ActuatorRecord, ActuatorStoreError> {
-    let inserted = sqlx::query_as(
+    actuator: &RelayActuator,
+) -> Result<Actuator, ActuatorStoreError> {
+    let inserted = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         insert into actuators (
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
             kind,
@@ -160,29 +157,15 @@ pub async fn insert_actuator(
             channels,
             model
         )
-        values (
-            $1,
-            $2,
-            $3,
-            $4::actuator_kind,
-            $5::actuator_backend,
-            $6::actuator_protocol,
-            $7,
-            $8,
-            $9,
-            $10,
-            $11,
-            $12,
-            $13
-        )
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
         returning
             id,
-            station_knot_id,
+            knot_id,
             device_uid,
             display_name,
-            kind::text,
-            backend::text,
-            protocol::text,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -191,46 +174,46 @@ pub async fn insert_actuator(
             channels,
             model
         "#,
+        actuator.knot_id.uuid_v4(),
+        &actuator.device_uid,
+        actuator.display_name.as_deref(),
+        ActuatorKind::Relay as _,
+        actuator.backend as _,
+        ActuatorProtocol::Gpio as _,
+        actuator.config_version,
+        actuator.enabled,
+        i32::from(actuator.connection.pin),
+        actuator.connection.pin_scheme.as_deref(),
+        actuator.connection.active_low,
+        actuator.channels,
+        actuator.model.as_deref(),
     )
-    .bind(actuator.station_knot_id)
-    .bind(&actuator.device_uid)
-    .bind(&actuator.display_name)
-    .bind(&actuator.kind)
-    .bind(&actuator.backend)
-    .bind(&actuator.protocol)
-    .bind(actuator.config_version)
-    .bind(actuator.enabled)
-    .bind(actuator.gpio_pin)
-    .bind(&actuator.pin_scheme)
-    .bind(actuator.active_low)
-    .bind(actuator.channels)
-    .bind(&actuator.model)
     .fetch_one(executor)
     .await?;
 
-    Ok(inserted)
+    inserted.try_into()
 }
 
 pub async fn update_actuator_runtime_status(
     executor: impl PgExecutor<'_>,
-    actuator_id: &str,
+    knot_id: KnotId,
+    actuator_id: ActuatorId,
     config_version: i64,
     enabled: bool,
 ) -> Result<(), ActuatorStoreError> {
     let result = sqlx::query(
         r#"
         update actuators
-        set
-            config_version = greatest(config_version, $2),
-            status = case
-                when $3 then 'active'::actuator_status
+        set status = case
+                when $4 then 'active'::actuator_status
                 else 'disabled'::actuator_status
             end
-        where id = $1::uuid
-            and deleted_at is null
+        where knot_id = $1 and id = $2
+            and config_version = $3 and deleted_at is null
         "#,
     )
-    .bind(actuator_id)
+    .bind(knot_id.uuid_v4())
+    .bind(actuator_id.uuid_v4())
     .bind(config_version)
     .bind(enabled)
     .execute(executor)
@@ -245,13 +228,18 @@ pub async fn update_actuator_runtime_status(
 
 pub async fn list_actuator_rules_by_actuator_ids(
     executor: impl PgExecutor<'_>,
-    actuator_ids: &[arksync_utils::uuid::Uuid],
-) -> Result<Vec<ActuatorRuleRecord>, ActuatorStoreError> {
+    actuator_ids: &[ActuatorId],
+) -> Result<Vec<ActuatorRule>, ActuatorStoreError> {
     if actuator_ids.is_empty() {
         return Ok(Vec::new());
     }
 
-    let rules = sqlx::query_as(
+    let ids = actuator_ids
+        .iter()
+        .map(ActuatorId::uuid_v4)
+        .collect::<Vec<_>>();
+    let rules = sqlx::query_as!(
+        ActuatorRule,
         r#"
         select
             id,
@@ -268,8 +256,8 @@ pub async fn list_actuator_rules_by_actuator_ids(
             and deleted_at is null
         order by created_at asc
         "#,
+        &ids[..],
     )
-    .bind(actuator_ids)
     .fetch_all(executor)
     .await?;
 
@@ -278,11 +266,12 @@ pub async fn list_actuator_rules_by_actuator_ids(
 
 pub async fn actuator_rule_by_actuator_sensor_name(
     executor: impl PgExecutor<'_>,
-    actuator_id: arksync_utils::uuid::Uuid,
-    sensor_id: arksync_utils::uuid::Uuid,
+    actuator_id: ActuatorId,
+    sensor_id: SensorId,
     name: &str,
-) -> Result<ActuatorRuleRecord, ActuatorStoreError> {
-    let rule = sqlx::query_as(
+) -> Result<ActuatorRule, ActuatorStoreError> {
+    let rule = sqlx::query_as!(
+        ActuatorRule,
         r#"
         select
             id,
@@ -300,48 +289,25 @@ pub async fn actuator_rule_by_actuator_sensor_name(
             and name = $3
             and deleted_at is null
         "#,
+        actuator_id.uuid_v4(),
+        sensor_id.uuid_v4(),
+        name,
     )
-    .bind(actuator_id)
-    .bind(sensor_id)
-    .bind(name)
     .fetch_optional(executor)
     .await?;
 
     rule.ok_or(ActuatorStoreError::NotFound)
 }
 
-pub async fn delete_actuator_rule_by_actuator_sensor_name(
-    executor: impl PgExecutor<'_>,
-    actuator_id: arksync_utils::uuid::Uuid,
-    sensor_id: arksync_utils::uuid::Uuid,
-    name: &str,
-) -> Result<(), ActuatorStoreError> {
-    sqlx::query(
-        r#"
-        update actuator_rules
-        set deleted_at = now()
-        where actuator_id = $1
-            and sensor_id = $2
-            and name = $3
-            and deleted_at is null
-        "#,
-    )
-    .bind(actuator_id)
-    .bind(sensor_id)
-    .bind(name)
-    .execute(executor)
-    .await?;
-
-    Ok(())
-}
-
 pub async fn insert_actuator_rule(
     executor: impl PgExecutor<'_>,
-    rule: &NewActuatorRuleRecord,
-) -> Result<ActuatorRuleRecord, ActuatorStoreError> {
-    let inserted = sqlx::query_as(
+    rule: &ActuatorRule,
+) -> Result<ActuatorRule, ActuatorStoreError> {
+    let inserted = sqlx::query_as!(
+        ActuatorRule,
         r#"
         insert into actuator_rules (
+            id,
             actuator_id,
             sensor_id,
             name,
@@ -351,7 +317,7 @@ pub async fn insert_actuator_rule(
             active_when_matched,
             active_when_unmatched
         )
-        values ($1, $2, $3, $4, $5, $6, $7, $8)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         returning
             id,
             actuator_id,
@@ -363,15 +329,16 @@ pub async fn insert_actuator_rule(
             active_when_matched,
             active_when_unmatched
         "#,
+        rule.id.uuid_v4(),
+        rule.actuator_id.uuid_v4(),
+        rule.sensor_id.uuid_v4(),
+        &rule.name,
+        rule.config_version,
+        rule.enabled,
+        rule.threshold,
+        rule.active_when_matched,
+        rule.active_when_unmatched,
     )
-    .bind(rule.actuator_id)
-    .bind(rule.sensor_id)
-    .bind(&rule.name)
-    .bind(rule.config_version)
-    .bind(rule.enabled)
-    .bind(rule.threshold)
-    .bind(rule.active_when_matched)
-    .bind(rule.active_when_unmatched)
     .fetch_one(executor)
     .await?;
 

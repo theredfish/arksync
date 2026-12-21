@@ -2,17 +2,18 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_bus::{EventBus, EventEnvelope, EventId, Timestamp};
+use arksync_event_router::{EventEnvelope, EventHandlerError, EventId, EventRouter};
 use arksync_hub::{
     HubSensorEventEnvelope, HubService, RegisterSensor, RemoveSensor, RenameSensor, SensorId,
     SensorRegistrationStatus,
 };
-use arksync_knot::domain::{KnotEventSource, KnotHubId, KnotId};
+use arksync_knot::domain::{HubId, KnotEventSource, KnotId};
 use arksync_sensor::infrastructure::events::{SensorEvent, SerialSensorPlugged};
 use arksync_sensor::serial_port::{SerialPortMetadata, DEFAULT_BAUD_RATE};
+use chrono::{DateTime, Utc};
 
-fn timestamp(unix_millis: i64) -> Timestamp {
-    Timestamp::from_unix_millis(unix_millis)
+fn timestamp(unix_millis: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(unix_millis).unwrap()
 }
 
 fn metadata(serial_number: &str) -> SerialPortMetadata {
@@ -25,7 +26,7 @@ fn metadata(serial_number: &str) -> SerialPortMetadata {
 
 fn source() -> KnotEventSource {
     KnotEventSource::Knot {
-        hub_id: KnotHubId::from_bytes([1; 16]),
+        hub_id: HubId::from_bytes([1; 16]),
         knot_id: KnotId::from_bytes([2; 16]),
     }
 }
@@ -109,18 +110,16 @@ fn register_rename_and_remove_sensor_update_overview_read_model() {
 }
 
 #[test]
-fn event_bus_handler_is_the_hub_ingestion_boundary() {
-    let mut bus = EventBus::new();
+fn event_router_handler_is_the_hub_ingestion_boundary() {
+    let mut router = EventRouter::new();
     let mut hub = HubService::new();
-    bus.subscribe(move |event: HubSensorEventEnvelope| {
-        hub.handle_sensor_event(event, timestamp(1_779_840_000_100))
-            .map_err(|_| arksync_bus::EventBusError::HandlerRejected)
+    router.subscribe(move |event: &HubSensorEventEnvelope| {
+        hub.handle_sensor_event(event.clone(), timestamp(1_779_840_000_100))
+            .map_err(|_| EventHandlerError::Rejected)
     });
 
-    let delivered = bus
-        .producer()
-        .publish(serial_sensor_plugged("rtd-serial-1", 1_779_840_000_000))
-        .unwrap();
+    let event = serial_sensor_plugged("rtd-serial-1", 1_779_840_000_000);
+    let report = router.publish(&event);
 
-    assert_eq!(delivered, 1);
+    assert_eq!(report.delivered, 1);
 }

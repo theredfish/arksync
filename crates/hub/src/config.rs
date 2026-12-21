@@ -3,25 +3,25 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_config::ConfigHandler;
+use arksync_ids::{HubId, KnotId};
 use arksync_utils::uuid::Uuid;
-use std::sync::LazyLock;
 
-pub static CONFIG: LazyLock<Config> = LazyLock::new(|| ConfigHandler::new(mpl).load());
+pub static CONFIG: ConfigHandler<Config> = ConfigHandler::new(development);
 
 #[derive(Clone, Debug)]
 pub struct Config {
     pub local_system_user_id: Uuid,
     pub local_system_username: String,
     pub local_system_password: String,
-    pub local_hub_id: Uuid,
+    pub local_hub_id: HubId,
     pub local_hub_name: String,
     pub local_hub_hardware_uid: String,
-    pub local_knot_id: Uuid,
+    pub local_knot_id: KnotId,
     pub local_knot_name: String,
     pub local_knot_hardware_uid: String,
 }
 
-fn mpl() -> Config {
+fn development() -> Config {
     Config {
         local_system_user_id: local_system_user_id(),
         local_system_username: "arksync-system".to_string(),
@@ -42,15 +42,15 @@ fn local_system_user_id() -> Uuid {
     ])
 }
 
-fn local_hub_id() -> Uuid {
-    Uuid::from_bytes([
+fn local_hub_id() -> HubId {
+    HubId::from_bytes([
         0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x41, 0x01, 0x81, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
         0x01,
     ])
 }
 
-fn local_knot_id() -> Uuid {
-    Uuid::from_bytes([
+fn local_knot_id() -> KnotId {
+    KnotId::from_bytes([
         0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x42, 0x02, 0x82, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02,
         0x02,
     ])

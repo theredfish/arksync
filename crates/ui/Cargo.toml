@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+arksync-ui-model.workspace = true
 charming.workspace = true
 console_error_panic_hook.workspace = true
 eyre.workspace = true
@@ -14,7 +15,6 @@ leptos.workspace = true
 leptos-use.workspace = true
 leptos_router.workspace = true
 ndarray.workspace = true
-serde.workspace = true
 serde-wasm-bindgen.workspace = true
 tauri-sys.workspace = true
 wasm-bindgen.workspace = true

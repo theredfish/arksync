@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select received_envelope, response_envelope as \"response_envelope: Json<KnotEnvelope>\"\n        from knot_message_receipts where event_id = $1 for update\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "received_envelope",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 1,
+        "name": "response_envelope: Json<KnotEnvelope>",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "1003592cf8d79cfe36820ea821c040b14e35ab5ac705f98456841b31b6e7ac3f"
+}

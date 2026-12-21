@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select measured_at, value, unit as \"unit: StoredUnit\"\n        from (\n            select measured_at, value, unit\n            from sensor_measurements\n            where sensor_id = $1\n                and measured_at between $2 and $3\n            order by measured_at desc\n            limit $4\n        ) recent_measurements\n        order by measured_at asc\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "measured_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "value",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 2,
+        "name": "unit: StoredUnit",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a6658ebe5df22f4a53314175954a0a2f7b1aa1f6aca71231f2c597799e4c80a1"
+}

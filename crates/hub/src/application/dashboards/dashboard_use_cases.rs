@@ -10,29 +10,21 @@ use sqlx::{PgExecutor, PgTransaction};
 pub async fn list_dashboards(
     executor: impl PgExecutor<'_>,
 ) -> Result<Vec<Dashboard>, HubDashboardError> {
-    let records = dashboard_store::list_dashboards(executor).await?;
-
-    Ok(records.into_iter().map(Dashboard::from).collect())
+    Ok(dashboard_store::list_dashboards(executor).await?)
 }
 
 pub async fn dashboard_by_id(
     executor: impl PgExecutor<'_>,
     dashboard_id: DashboardId,
 ) -> Result<Dashboard, HubDashboardError> {
-    Ok(
-        dashboard_store::dashboard_by_id(executor, dashboard_id.uuid_v4())
-            .await?
-            .into(),
-    )
+    Ok(dashboard_store::dashboard_by_id(executor, dashboard_id).await?)
 }
 
 pub async fn dashboard_by_name(
     executor: impl PgExecutor<'_>,
     name: impl AsRef<str>,
 ) -> Result<Dashboard, HubDashboardError> {
-    Ok(dashboard_store::dashboard_by_name(executor, name.as_ref())
-        .await?
-        .into())
+    Ok(dashboard_store::dashboard_by_name(executor, name.as_ref()).await?)
 }
 
 pub async fn create_dashboard(
@@ -41,19 +33,14 @@ pub async fn create_dashboard(
 ) -> Result<Dashboard, HubDashboardError> {
     let dashboard = Dashboard::new(name.as_ref().to_string())?;
 
-    Ok(dashboard_store::insert_dashboard(executor, &dashboard)
-        .await?
-        .into())
+    Ok(dashboard_store::insert_dashboard(executor, &dashboard).await?)
 }
 
 pub async fn list_dashboard_components(
     executor: impl PgExecutor<'_>,
     dashboard_id: DashboardId,
 ) -> Result<Vec<DashboardComponent>, HubDashboardError> {
-    let records =
-        dashboard_store::list_dashboard_components(executor, dashboard_id.uuid_v4()).await?;
-
-    Ok(records.into_iter().map(DashboardComponent::from).collect())
+    Ok(dashboard_store::list_dashboard_components(executor, dashboard_id).await?)
 }
 
 pub async fn create_dashboard_component(
@@ -61,7 +48,7 @@ pub async fn create_dashboard_component(
     component: DashboardComponent,
 ) -> Result<DashboardComponent, HubDashboardError> {
     if let Some(sensor_id) = component.sensor_id {
-        let sensor = sensor_store::sensor_by_id(&mut **txn, sensor_id.uuid_v4()).await?;
+        let sensor = sensor_store::sensor_by_id(&mut **txn, sensor_id).await?;
         if component.refresh_interval_ms < sensor.measurement_interval_ms {
             return Err(HubDashboardError::InvalidRefreshInterval {
                 refresh_interval_ms: component.refresh_interval_ms,
@@ -70,27 +57,19 @@ pub async fn create_dashboard_component(
         }
     }
 
-    Ok(
-        dashboard_store::insert_dashboard_component(&mut **txn, &component)
-            .await?
-            .into(),
-    )
+    Ok(dashboard_store::insert_dashboard_component(&mut **txn, &component).await?)
 }
 
 pub async fn sensor_by_id(
     executor: impl PgExecutor<'_>,
     sensor_id: SensorId,
 ) -> Result<Sensor, HubDashboardError> {
-    Ok(sensor_store::sensor_by_id(executor, sensor_id.uuid_v4())
-        .await?
-        .into())
+    Ok(sensor_store::sensor_by_id(executor, sensor_id).await?)
 }
 
 pub async fn sensor_by_device_uid(
     executor: impl PgExecutor<'_>,
     device_uid: &str,
 ) -> Result<Sensor, HubDashboardError> {
-    Ok(sensor_store::sensor_by_device_uid(executor, device_uid)
-        .await?
-        .into())
+    Ok(sensor_store::sensor_by_device_uid(executor, device_uid).await?)
 }

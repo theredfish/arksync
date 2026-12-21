@@ -3,9 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_config::ConfigHandler;
-use std::sync::LazyLock;
 
-pub static CONFIG: LazyLock<Config> = LazyLock::new(|| ConfigHandler::new(mpl).load());
+pub static CONFIG: ConfigHandler<Config> = ConfigHandler::new(development);
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -17,7 +16,7 @@ pub struct Config {
     pub pg_max_connections: u32,
 }
 
-fn mpl() -> Config {
+fn development() -> Config {
     Config {
         pg_db: "arksync".to_string(),
         pg_host: "localhost".to_string(),

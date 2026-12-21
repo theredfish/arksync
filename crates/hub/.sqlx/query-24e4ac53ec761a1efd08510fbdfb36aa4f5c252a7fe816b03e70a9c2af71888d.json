@@ -1,0 +1,168 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        insert into actuators (\n            knot_id,\n            device_uid,\n            display_name,\n            kind,\n            backend,\n            protocol,\n            config_version,\n            enabled,\n            gpio_pin,\n            pin_scheme,\n            active_low,\n            channels,\n            model\n        )\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n        returning\n            id,\n            knot_id,\n            device_uid,\n            display_name,\n            kind as \"kind: _\",\n            backend as \"backend: _\",\n            protocol as \"protocol: _\",\n            config_version,\n            enabled,\n            gpio_pin,\n            pin_scheme,\n            active_low,\n            channels,\n            model\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "knot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "device_uid",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "kind: _",
+        "type_info": {
+          "Custom": {
+            "name": "actuator_kind",
+            "kind": {
+              "Enum": [
+                "relay"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "backend: _",
+        "type_info": {
+          "Custom": {
+            "name": "actuator_backend",
+            "kind": {
+              "Enum": [
+                "linux_gpiod",
+                "esp_gpio"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "protocol: _",
+        "type_info": {
+          "Custom": {
+            "name": "actuator_protocol",
+            "kind": {
+              "Enum": [
+                "gpio"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "config_version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "gpio_pin",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "pin_scheme",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "active_low",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "channels",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "model",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        {
+          "Custom": {
+            "name": "actuator_kind",
+            "kind": {
+              "Enum": [
+                "relay"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "actuator_backend",
+            "kind": {
+              "Enum": [
+                "linux_gpiod",
+                "esp_gpio"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "actuator_protocol",
+            "kind": {
+              "Enum": [
+                "gpio"
+              ]
+            }
+          }
+        },
+        "Int8",
+        "Bool",
+        "Int4",
+        "Text",
+        "Bool",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "24e4ac53ec761a1efd08510fbdfb36aa4f5c252a7fe816b03e70a9c2af71888d"
+}

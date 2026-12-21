@@ -2,17 +2,19 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+use arksync_utils::time::now_utc_micros;
 use chrono::{DateTime, Utc};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::{interval, Duration, Instant};
 
+use crate::core::MeasurementUnit;
 use crate::device_uid::DeviceUid;
 use crate::error::{Result, SensorError};
 use crate::i2c_bus::I2cConnection;
 use crate::infrastructure::events::{
-    MeasuredSensor, MeasurementUnit, SensorConnectionMetadata, SensorKind, SensorMeasurement,
+    MeasuredSensor, SensorConnectionMetadata, SensorKind, SensorMeasurement,
     SensorMeasurementRecorded,
 };
 use crate::serial_port::SerialPortMetadata;
@@ -111,6 +113,7 @@ pub trait Sensor: Send + Sync + 'static {
                 // the state of the sensor to Degraded then Unresponsive.
                 match self.read_measurement() {
                     Ok(value) => {
+                        let measured_at = now_utc_micros();
                         self.record_measurement(value);
                         println!("Sensor reading: {value:.3}");
                         if let Some(measurement_tx) = &measurement_tx {
@@ -122,6 +125,7 @@ pub trait Sensor: Send + Sync + 'static {
                                     measurement: SensorMeasurement {
                                         value,
                                         unit: measurement_unit_from_info(&info),
+                                        measured_at,
                                     },
                                 });
                             }

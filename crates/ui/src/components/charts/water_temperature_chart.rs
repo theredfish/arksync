@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+use arksync_ui_model::TemperatureSeriesData;
 use charming::{
     component::Axis,
     element::{
@@ -14,21 +15,12 @@ use charming::{
 use futures_util::StreamExt;
 use leptos::{html::Div, logging::log, prelude::*};
 use leptos_use::use_element_size;
-use serde::Deserialize;
 use std::cell::RefCell;
 use std::rc::Rc;
 use tauri_sys::event::listen;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::theme::{ArkSyncChartColors, ArkSyncTheme};
-
-#[derive(Clone, Deserialize, Debug)]
-#[serde(rename_all = "camelCase")]
-struct SensorData {
-    name: String,
-    labels: Vec<String>,
-    value: Vec<f32>,
-}
 
 #[component]
 pub fn WaterTemperatureChart(dark_theme: RwSignal<bool>) -> impl IntoView {
@@ -137,7 +129,7 @@ pub fn WaterTemperatureChart(dark_theme: RwSignal<bool>) -> impl IntoView {
 
         spawn_local(async move {
             let event_name = "water_temperature_sensor";
-            let mut stream = match listen::<SensorData>(event_name).await {
+            let mut stream = match listen::<TemperatureSeriesData>(event_name).await {
                 Ok(s) => s,
                 Err(e) => {
                     log!("Failed to subscribe to water_temperature_sensor: {}", e);

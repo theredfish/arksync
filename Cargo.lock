@@ -162,13 +162,13 @@ name = "arksync"
 version = "0.1.0"
 dependencies = [
  "arksync-actuator",
- "arksync-bus",
  "arksync-db",
  "arksync-hub",
+ "arksync-ui-model",
+ "arksync-utils",
  "chrono",
  "eyre",
  "log",
- "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -182,24 +182,13 @@ dependencies = [
 name = "arksync-actuator"
 version = "0.1.0"
 dependencies = [
- "arksync-bus",
+ "arksync-device-model",
+ "arksync-event-router",
+ "arksync-ids",
+ "chrono",
  "gpiocdev",
  "log",
  "serde",
-]
-
-[[package]]
-name = "arksync-bus"
-version = "0.1.0"
-dependencies = [
- "arksync-macros",
- "arksync-sensor",
- "arksync-utils",
- "critical-section",
- "embassy-sync",
- "postcard",
- "serde",
- "tokio",
 ]
 
 [[package]]
@@ -216,6 +205,10 @@ dependencies = [
 [[package]]
 name = "arksync-config"
 version = "0.1.0"
+dependencies = [
+ "arksync-macros",
+ "derive_more 2.1.1",
+]
 
 [[package]]
 name = "arksync-db"
@@ -228,18 +221,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "arksync-device-model"
+version = "0.1.0"
+dependencies = [
+ "arksync-ids",
+ "serde",
+]
+
+[[package]]
+name = "arksync-event-router"
+version = "0.1.0"
+dependencies = [
+ "arksync-macros",
+ "arksync-sensor",
+ "arksync-utils",
+ "chrono",
+ "critical-section",
+ "embassy-sync",
+ "postcard",
+ "serde",
+ "tokio",
+]
+
+[[package]]
 name = "arksync-hub"
 version = "0.1.0"
 dependencies = [
- "arksync-actuator",
- "arksync-bus",
  "arksync-config",
  "arksync-db",
+ "arksync-device-model",
+ "arksync-event-router",
+ "arksync-ids",
  "arksync-knot",
  "arksync-macros",
+ "arksync-protocol",
  "arksync-sensor",
  "arksync-testing",
  "arksync-utils",
+ "chrono",
  "derive_more 2.1.1",
  "eyre",
  "log",
@@ -247,6 +266,16 @@ dependencies = [
  "serde_json",
  "sqlx",
  "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "arksync-ids"
+version = "0.1.0"
+dependencies = [
+ "arksync-macros",
+ "arksync-utils",
+ "serde",
 ]
 
 [[package]]
@@ -254,13 +283,17 @@ name = "arksync-knot"
 version = "0.1.0"
 dependencies = [
  "arksync-actuator",
- "arksync-bus",
- "arksync-macros",
+ "arksync-device-model",
+ "arksync-event-router",
+ "arksync-ids",
+ "arksync-protocol",
  "arksync-sensor",
  "arksync-utils",
+ "chrono",
  "log",
  "serde",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -268,6 +301,7 @@ name = "arksync-macros"
 version = "0.1.0"
 dependencies = [
  "arksync-utils",
+ "derive_more 2.1.1",
  "proc-macro2",
  "quote",
  "serde",
@@ -276,12 +310,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "arksync-protocol"
+version = "0.1.0"
+dependencies = [
+ "arksync-device-model",
+ "arksync-event-router",
+ "arksync-ids",
+ "arksync-macros",
+ "chrono",
+ "derive_more 2.1.1",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "arksync-sensor"
 version = "0.1.0"
 dependencies = [
- "arksync-bus",
+ "arksync-device-model",
+ "arksync-event-router",
+ "arksync-utils",
  "chrono",
  "critical-section",
+ "derive_more 2.1.1",
  "eyre",
  "log",
  "rand 0.9.4",
@@ -307,6 +358,7 @@ dependencies = [
 name = "arksync-ui"
 version = "0.1.0"
 dependencies = [
+ "arksync-ui-model",
  "charming",
  "console_error_panic_hook",
  "eyre",
@@ -316,7 +368,6 @@ dependencies = [
  "leptos-use",
  "leptos_router",
  "ndarray",
- "serde",
  "serde-wasm-bindgen",
  "tauri-sys",
  "wasm-bindgen",
@@ -325,9 +376,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "arksync-ui-model"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "arksync-utils"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "uuid",
 ]
 
@@ -5614,6 +5673,7 @@ checksum = "ee6798b1838b6a0f69c007c133b8df5866302197e404e8b6ee8ed3e3a5e68dc6"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "chrono",
  "crc",
  "crossbeam-queue",
  "either",
@@ -5690,6 +5750,7 @@ dependencies = [
  "bitflags 2.9.0",
  "byteorder",
  "bytes",
+ "chrono",
  "crc",
  "digest",
  "dotenvy",
@@ -5732,6 +5793,7 @@ dependencies = [
  "base64 0.22.1",
  "bitflags 2.9.0",
  "byteorder",
+ "chrono",
  "crc",
  "dotenvy",
  "etcetera",
@@ -5767,6 +5829,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2d12fe70b2c1b4401038055f90f151b78208de1f9f89a7dbfd41587a10c3eea"
 dependencies = [
  "atoi",
+ "chrono",
  "flume",
  "futures-channel",
  "futures-core",

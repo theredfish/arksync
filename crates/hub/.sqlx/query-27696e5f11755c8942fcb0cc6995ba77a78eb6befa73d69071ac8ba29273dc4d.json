@@ -1,0 +1,109 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select\n            id,\n            knot_id,\n            device_uid,\n            display_name,\n            kind as \"kind: _\",\n            driver as \"driver: _\",\n            protocol as \"protocol: _\",\n            connection,\n            firmware,\n            measurement_interval_ms\n        from sensors\n        where device_uid = $1\n            and deleted_at is null\n        order by last_activity_at desc\n        limit 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "knot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "device_uid",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "display_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "kind: _",
+        "type_info": {
+          "Custom": {
+            "name": "sensor_kind",
+            "kind": {
+              "Enum": [
+                "temperature",
+                "ph",
+                "ec",
+                "humidity",
+                "co2",
+                "custom"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "driver: _",
+        "type_info": {
+          "Custom": {
+            "name": "sensor_driver",
+            "kind": {
+              "Enum": [
+                "atlas_scientific_ezo"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "protocol: _",
+        "type_info": {
+          "Custom": {
+            "name": "sensor_protocol",
+            "kind": {
+              "Enum": [
+                "uart",
+                "i2c"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "connection",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "firmware",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "measurement_interval_ms",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "27696e5f11755c8942fcb0cc6995ba77a78eb6befa73d69071ac8ba29273dc4d"
+}

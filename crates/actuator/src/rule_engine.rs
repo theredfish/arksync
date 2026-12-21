@@ -2,34 +2,17 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use alloc::string::String;
 use alloc::vec::Vec;
+use arksync_ids::ActuatorId;
 
-use crate::application::protocol::{
-    ActuatorConfig, ActuatorRuleAssertion, ActuatorRuleConfig, ActuatorRuleEffect,
-    RuleRuntimeStatus,
+use crate::application::protocol::{ActuatorConfig, ActuatorRuleConfig, RuleRuntimeStatus};
+pub use crate::application::protocol::{
+    ActuatorStateChanged as ActuatorDecision, SensorValueSnapshot as SensorValue,
 };
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct SensorValue {
-    pub sensor_id: String,
-    pub value: f64,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct ActuatorDecision {
-    pub config_id: String,
-    pub actuator_id: String,
-    pub rule_id: String,
-    pub sensor_id: String,
-    pub sensor_value: f64,
-    pub active: bool,
-}
-
-#[derive(Clone, Debug, PartialEq)]
 struct RuntimeRule {
-    config_id: String,
-    actuator_id: String,
+    actuator_id: ActuatorId,
     rule: ActuatorRuleConfig,
     last_active: Option<bool>,
 }
@@ -59,14 +42,13 @@ impl RuleEngine {
                     let last_active = previous_rules
                         .iter()
                         .find(|runtime_rule| {
-                            runtime_rule.config_id == config.config_id
+                            runtime_rule.actuator_id == config.actuator.id
                                 && runtime_rule.rule.rule_id == rule.rule_id
                         })
                         .and_then(|runtime_rule| runtime_rule.last_active);
 
                     RuntimeRule {
-                        config_id: config.config_id.clone(),
-                        actuator_id: config.actuator.id.clone(),
+                        actuator_id: config.actuator.id,
                         rule,
                         last_active,
                     }
@@ -86,7 +68,7 @@ impl RuleEngine {
         self.rules
             .iter()
             .map(|runtime_rule| RuleRuntimeStatus {
-                rule_id: runtime_rule.rule.rule_id.clone(),
+                rule_id: runtime_rule.rule.rule_id,
                 version: runtime_rule.rule.version,
                 enabled: runtime_rule.rule.enabled,
             })
@@ -110,38 +92,12 @@ impl RuntimeRule {
         self.last_active = Some(active);
 
         Some(ActuatorDecision {
-            config_id: self.config_id.clone(),
-            actuator_id: self.actuator_id.clone(),
-            rule_id: self.rule.rule_id.clone(),
-            sensor_id: value.sensor_id.clone(),
+            actuator_id: self.actuator_id,
+            rule_id: self.rule.rule_id,
+            sensor_id: value.sensor_id,
             sensor_value: value.value,
             active,
         })
-    }
-}
-
-impl ActuatorRuleAssertion {
-    pub fn evaluate(&self, sensor_value: f64) -> bool {
-        match self {
-            Self::GreaterThanOrEqual { threshold } => sensor_value >= *threshold,
-        }
-    }
-}
-
-impl ActuatorRuleEffect {
-    pub fn active_for_match(&self, matched: bool) -> bool {
-        match self {
-            Self::SetActiveWhenMatched {
-                active_when_matched,
-                active_when_unmatched,
-            } => {
-                if matched {
-                    *active_when_matched
-                } else {
-                    *active_when_unmatched
-                }
-            }
-        }
     }
 }
 
@@ -150,19 +106,19 @@ mod tests {
     use super::*;
     use crate::application::protocol::{
         ActuatorBackend, ActuatorConnection, ActuatorDescriptor, ActuatorKind, ActuatorProtocol,
-        GpioActuatorConnection,
+        ActuatorRuleAssertion, ActuatorRuleEffect, GpioActuatorConnection,
     };
     use alloc::string::ToString;
     use alloc::vec;
+    use arksync_ids::{ActuatorRuleId, SensorId};
 
     fn relay_config() -> ActuatorConfig {
         ActuatorConfig {
-            config_id: "relay-config".to_string(),
             version: 1,
             enabled: true,
             device_uid: "relay-gpio17".to_string(),
             actuator: ActuatorDescriptor {
-                id: "relay-1".to_string(),
+                id: ActuatorId::from_bytes([1; 16]),
                 kind: ActuatorKind::Relay,
                 backend: ActuatorBackend::LinuxGpiod,
                 protocol: ActuatorProtocol::Gpio,
@@ -175,10 +131,10 @@ mod tests {
                 model: None,
             },
             rules: vec![ActuatorRuleConfig {
-                rule_id: "mist-overheat".to_string(),
+                rule_id: ActuatorRuleId::from_bytes([2; 16]),
                 version: 1,
                 enabled: true,
-                sensor_id: "temperature-sensor".to_string(),
+                sensor_id: SensorId::from_bytes([3; 16]),
                 assertion: ActuatorRuleAssertion::GreaterThanOrEqual { threshold: 40.0 },
                 effect: ActuatorRuleEffect::SetActiveWhenMatched {
                     active_when_matched: true,
@@ -191,30 +147,54 @@ mod tests {
     #[test]
     fn threshold_rule_switches_relay_on_and_off_on_transitions() {
         let config = relay_config();
+        let sensor_id = config.rules[0].sensor_id;
         let mut engine = RuleEngine::new();
         engine.replace_actuator_configs([&config]);
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: "temperature-sensor".to_string(),
+            sensor_id,
             value: 40.0,
         });
 
         assert_eq!(decisions.len(), 1);
+        assert_eq!(decisions[0].actuator_id, config.actuator.id);
         assert!(decisions[0].active);
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: "temperature-sensor".to_string(),
+            sensor_id,
             value: 40.1,
         });
 
         assert!(decisions.is_empty());
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: "temperature-sensor".to_string(),
+            sensor_id,
             value: 39.9,
         });
 
         assert_eq!(decisions.len(), 1);
         assert!(!decisions[0].active);
+    }
+
+    #[test]
+    fn reloading_a_rule_preserves_its_state_only_for_the_same_actuator() {
+        let mut config = relay_config();
+        let reading = SensorValue {
+            sensor_id: config.rules[0].sensor_id,
+            value: 41.0,
+        };
+        let mut engine = RuleEngine::new();
+        engine.replace_actuator_configs([&config]);
+        assert_eq!(engine.evaluate(&reading).len(), 1);
+
+        config.version += 1;
+        engine.replace_actuator_configs([&config]);
+        assert!(engine.evaluate(&reading).is_empty());
+
+        config.actuator.id = ActuatorId::from_bytes([4; 16]);
+        engine.replace_actuator_configs([&config]);
+        let decisions = engine.evaluate(&reading);
+        assert_eq!(decisions.len(), 1);
+        assert_eq!(decisions[0].actuator_id, config.actuator.id);
     }
 }

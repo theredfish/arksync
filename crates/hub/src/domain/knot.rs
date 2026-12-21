@@ -1,0 +1,56 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+use super::HubId;
+use arksync_knot::domain::KnotId;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "knot_config_status", rename_all = "snake_case")]
+pub enum KnotConfigStatus {
+    Pending,
+    Applied,
+    Rejected,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "knot_role", rename_all = "snake_case")]
+pub enum KnotRole {
+    LocalHub,
+    RemoteKnot,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "knot_status", rename_all = "snake_case")]
+pub enum KnotStatus {
+    Awake,
+    Sleeping,
+    Unreachable,
+}
+
+/// Registration input. Configuration state belongs to the registered Knot.
+#[derive(Clone, Debug)]
+pub struct NewKnot {
+    pub id: KnotId,
+    pub hub_id: HubId,
+    pub name: String,
+    pub hardware_uid: String,
+    pub role: KnotRole,
+    pub status: KnotStatus,
+}
+
+#[derive(Clone, Debug)]
+pub struct Knot {
+    pub id: KnotId,
+    pub hub_id: HubId,
+    pub name: String,
+    pub hardware_uid: String,
+    pub role: KnotRole,
+    pub status: KnotStatus,
+    /// Revision the Hub wants the Knot to apply.
+    pub desired_cfg_version: i64,
+    /// Latest revision confirmed by the Knot. None before its first success.
+    pub cfg_version: Option<i64>,
+    pub desired_cfg_status: KnotConfigStatus,
+    pub desired_cfg_error: Option<String>,
+}

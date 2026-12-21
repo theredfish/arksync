@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use chrono::Utc;
+use arksync_utils::time::now_utc_micros;
 use std::sync::Mutex;
 
 use crate::core::temperature::unit::{CelsiusUnit, Unit};
@@ -61,7 +61,7 @@ impl<D: Driver + Send + 'static> EzoSensor for Rtd<D> {
 
 impl<D: Driver> Rtd<D> {
     pub fn new(driver: D, firmware: f64) -> Self {
-        let now = Utc::now();
+        let now = now_utc_micros();
         Self {
             data: Mutex::new(SensorInfo {
                 firmware,

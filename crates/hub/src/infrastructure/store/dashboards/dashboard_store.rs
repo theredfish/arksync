@@ -2,27 +2,31 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use crate::domain::{Dashboard, DashboardComponent};
-use crate::infrastructure::store::{DashboardComponentRecord, DashboardRecord};
+use crate::domain::{Dashboard, DashboardComponent, DashboardId, SensorId};
 use arksync_utils::uuid::Uuid;
+use derive_more::Display;
 use sqlx::PgExecutor;
-use std::fmt;
 
-#[derive(Debug)]
-pub enum DashboardStoreError {
-    NotFound,
-    AlreadyExists,
-    Database(sqlx::Error),
+// SQLx converts Uuid into SensorId directly, but cannot apply that conversion
+// inside Option. Decode NULL here while keeping the shared ID free of SQLx.
+#[derive(sqlx::Decode)]
+#[sqlx(transparent)]
+struct NullableSensorId(Option<Uuid>);
+
+impl From<NullableSensorId> for Option<SensorId> {
+    fn from(id: NullableSensorId) -> Self {
+        id.0.map(SensorId::from)
+    }
 }
 
-impl fmt::Display for DashboardStoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            DashboardStoreError::NotFound => f.write_str("dashboard not found"),
-            DashboardStoreError::AlreadyExists => f.write_str("dashboard already exists"),
-            DashboardStoreError::Database(err) => write!(f, "dashboard database error: {err}"),
-        }
-    }
+#[derive(Debug, Display)]
+pub enum DashboardStoreError {
+    #[display("dashboard not found")]
+    NotFound,
+    #[display("dashboard already exists")]
+    AlreadyExists,
+    #[display("dashboard database error: {_0}")]
+    Database(sqlx::Error),
 }
 
 impl std::error::Error for DashboardStoreError {}
@@ -41,8 +45,9 @@ impl From<sqlx::Error> for DashboardStoreError {
 
 pub async fn list_dashboards(
     executor: impl PgExecutor<'_>,
-) -> Result<Vec<DashboardRecord>, DashboardStoreError> {
-    let dashboards = sqlx::query_as(
+) -> Result<Vec<Dashboard>, DashboardStoreError> {
+    let dashboards = sqlx::query_as!(
+        Dashboard,
         r#"
         select
             id,
@@ -60,9 +65,10 @@ pub async fn list_dashboards(
 
 pub async fn dashboard_by_id(
     executor: impl PgExecutor<'_>,
-    dashboard_id: Uuid,
-) -> Result<DashboardRecord, DashboardStoreError> {
-    let dashboard = sqlx::query_as(
+    dashboard_id: DashboardId,
+) -> Result<Dashboard, DashboardStoreError> {
+    let dashboard = sqlx::query_as!(
+        Dashboard,
         r#"
         select
             id,
@@ -71,8 +77,8 @@ pub async fn dashboard_by_id(
         where id = $1
             and deleted_at is null
         "#,
+        dashboard_id.uuid_v4(),
     )
-    .bind(dashboard_id)
     .fetch_optional(executor)
     .await?;
 
@@ -82,8 +88,9 @@ pub async fn dashboard_by_id(
 pub async fn dashboard_by_name(
     executor: impl PgExecutor<'_>,
     name: &str,
-) -> Result<DashboardRecord, DashboardStoreError> {
-    let dashboard = sqlx::query_as(
+) -> Result<Dashboard, DashboardStoreError> {
+    let dashboard = sqlx::query_as!(
+        Dashboard,
         r#"
         select
             id,
@@ -92,8 +99,8 @@ pub async fn dashboard_by_name(
         where name = $1
             and deleted_at is null
         "#,
+        name,
     )
-    .bind(name)
     .fetch_optional(executor)
     .await?;
 
@@ -103,8 +110,9 @@ pub async fn dashboard_by_name(
 pub async fn insert_dashboard(
     executor: impl PgExecutor<'_>,
     dashboard: &Dashboard,
-) -> Result<DashboardRecord, DashboardStoreError> {
-    let inserted = sqlx::query_as(
+) -> Result<Dashboard, DashboardStoreError> {
+    let inserted = sqlx::query_as!(
+        Dashboard,
         r#"
         insert into dashboards (
             id,
@@ -118,9 +126,9 @@ pub async fn insert_dashboard(
             id,
             name
         "#,
+        dashboard.id.uuid_v4(),
+        &dashboard.name,
     )
-    .bind(dashboard.id.uuid_v4())
-    .bind(&dashboard.name)
     .fetch_one(executor)
     .await?;
 
@@ -129,15 +137,16 @@ pub async fn insert_dashboard(
 
 pub async fn list_dashboard_components(
     executor: impl PgExecutor<'_>,
-    dashboard_id: Uuid,
-) -> Result<Vec<DashboardComponentRecord>, DashboardStoreError> {
-    let components = sqlx::query_as(
+    dashboard_id: DashboardId,
+) -> Result<Vec<DashboardComponent>, DashboardStoreError> {
+    let components = sqlx::query_as!(
+        DashboardComponent,
         r#"
         select
             id,
             dashboard_id,
-            sensor_id,
-            component_kind::text as component_kind,
+            sensor_id as "sensor_id!: NullableSensorId",
+            component_kind as "component_kind: _",
             title,
             refresh_interval_ms,
             config
@@ -146,8 +155,8 @@ pub async fn list_dashboard_components(
             and deleted_at is null
         order by created_at asc
         "#,
+        dashboard_id.uuid_v4(),
     )
-    .bind(dashboard_id)
     .fetch_all(executor)
     .await?;
 
@@ -157,8 +166,9 @@ pub async fn list_dashboard_components(
 pub async fn insert_dashboard_component(
     executor: impl PgExecutor<'_>,
     component: &DashboardComponent,
-) -> Result<DashboardComponentRecord, DashboardStoreError> {
-    let inserted = sqlx::query_as(
+) -> Result<DashboardComponent, DashboardStoreError> {
+    let inserted = sqlx::query_as!(
+        DashboardComponent,
         r#"
         insert into dashboard_components (
             id,
@@ -173,7 +183,7 @@ pub async fn insert_dashboard_component(
             $1,
             $2,
             $3,
-            $4::dashboard_component_kind,
+            $4,
             $5,
             $6,
             $7
@@ -181,20 +191,20 @@ pub async fn insert_dashboard_component(
         returning
             id,
             dashboard_id,
-            sensor_id,
-            component_kind::text as component_kind,
+            sensor_id as "sensor_id!: NullableSensorId",
+            component_kind as "component_kind: _",
             title,
             refresh_interval_ms,
             config
         "#,
+        component.id.uuid_v4(),
+        component.dashboard_id.uuid_v4(),
+        component.sensor_id.map(|sensor_id| sensor_id.uuid_v4()),
+        component.component_kind as _,
+        &component.title,
+        component.refresh_interval_ms,
+        &component.config,
     )
-    .bind(component.id.uuid_v4())
-    .bind(component.dashboard_id.uuid_v4())
-    .bind(component.sensor_id.map(|sensor_id| sensor_id.uuid_v4()))
-    .bind(component.component_kind.to_string())
-    .bind(&component.title)
-    .bind(component.refresh_interval_ms)
-    .bind(&component.config)
     .fetch_one(executor)
     .await?;
 

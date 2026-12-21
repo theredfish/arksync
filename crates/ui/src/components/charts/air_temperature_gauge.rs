@@ -4,6 +4,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
+use arksync_ui_model::TemperatureGaugeData;
 use charming::{
     element::{
         AxisLabel, AxisLine, AxisLineStyle, Color, Easing, ItemStyle, JsFunction, Pointer,
@@ -16,20 +17,12 @@ use futures_util::StreamExt as _;
 use leptos::{html::Div, prelude::*};
 use leptos::{logging::log, IntoView};
 use leptos_use::{use_element_size, use_interval_fn};
-use serde::Deserialize;
 use tauri_sys::event::listen;
 use wasm_bindgen_futures::spawn_local;
 
 use crate::theme::{ArkSyncChartColors, ArkSyncTheme};
 
 const STALE_MEASUREMENT_TIMEOUT_MS: f64 = 16_000.0;
-
-#[derive(Clone, Deserialize, Debug)]
-#[serde(rename_all = "camelCase")]
-struct SensorData {
-    name: String,
-    value: f32,
-}
 
 #[component]
 pub fn AirTemperatureGauge(dark_theme: RwSignal<bool>) -> impl IntoView {
@@ -144,7 +137,7 @@ pub fn AirTemperatureGauge(dark_theme: RwSignal<bool>) -> impl IntoView {
 
         spawn_local(async move {
             let event_name = "air_temperature_sensor";
-            let mut stream = match listen::<SensorData>(event_name).await {
+            let mut stream = match listen::<TemperatureGaugeData>(event_name).await {
                 Ok(s) => s,
                 Err(e) => {
                     log!("Failed to subscribe to air_temperature_sensor: {}", e);
