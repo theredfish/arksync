@@ -166,7 +166,9 @@ An invalid sensor identity or non-finite measurement produces `Ack::Rejected(Inv
 
 ## Actuator Messages
 
-The Hub includes actuator settings, rules, and sensor bindings in `KnotConfig`. The Hub uses the actuator’s `ActuatorId` as `config_id` and tracks revisions with `version`. A rule and its sensor binding share the same `SensorId`. The Knot maps that configuration to its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.
+The Hub includes actuator settings, rules, and sensor bindings in `KnotConfig`. Each `KnotActuatorConfig` identifies the actuator by `actuator.id` and the revision of its settings by `version`. The Knot uses that same ID as `actuator_id` in commands and reports. A rule and its sensor binding share the same `SensorId`.
+
+The Knot applies the settings through its local actuator service. One local router subscriber drives the relay, and another publishes CON actuator reports through the same session as the sensor messages. Local rule evaluation continues when the Hub is unavailable.
 
 `KnotActuatorMessage::ConfigApplied` and `ConfigRejected` describe one actuator. They are separate from the control messages that confirm the whole Knot configuration. `StateChanged` reports a rule decision. Only feedback from a driver could confirm the physical relay state.
 

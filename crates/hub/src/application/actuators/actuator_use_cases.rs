@@ -92,7 +92,6 @@ fn actuator_config_from_actuator(
     rules: Vec<KnotActuatorRule>,
 ) -> KnotActuatorConfig {
     KnotActuatorConfig {
-        config_id: actuator.id,
         version: actuator.config_version as u64,
         enabled: actuator.enabled,
         device_uid: actuator.device_uid.clone(),

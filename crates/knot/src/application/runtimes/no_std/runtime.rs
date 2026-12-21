@@ -178,8 +178,9 @@ impl<'bus> KnotRuntime<'bus> {
         for config in config.actuator_configs.into_iter().map(actuator_config) {
             #[cfg(feature = "log")]
             log::info!(
-                "Knot actuator runtime applies actuator config config_id={} rules={}",
-                config.config_id,
+                "Knot applying configuration actuator_id={} version={} rules={}",
+                config.actuator.id,
+                config.version,
                 config.rules.len()
             );
             self.actuator_service.handle_message(

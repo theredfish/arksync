@@ -38,8 +38,8 @@ pub struct RuleRuntimeStatus {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ActuatorRuntimeStatus {
-    /// Stable actuator configuration identifier from the hub.
-    pub config_id: ActuatorId,
+    /// Stable actuator identifier assigned by the Hub.
+    pub actuator_id: ActuatorId,
     /// Configuration version currently applied by the Knot.
     pub version: u64,
     /// Whether this actuator is currently enabled in the runtime.

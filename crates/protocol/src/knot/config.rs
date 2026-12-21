@@ -23,8 +23,7 @@ pub struct KnotSensorBinding {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct KnotActuatorConfig {
-    /// The Hub keys the configuration by actuator and increments `version` on changes.
-    pub config_id: ActuatorId,
+    /// Revision of the settings and rules for `actuator.id`.
     pub version: u64,
     pub enabled: bool,
     pub device_uid: String,

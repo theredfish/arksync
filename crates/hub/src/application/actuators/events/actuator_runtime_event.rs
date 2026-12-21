@@ -18,15 +18,18 @@ pub(crate) async fn handle_actuator_runtime_event(
         Err(error) => return Err(error.into()),
     };
     match event {
-        KnotActuatorMessage::ConfigApplied { config_id, version } => {
-            log::info!("Knot {hardware_uid} applied actuator config {config_id} version={version}");
+        KnotActuatorMessage::ConfigApplied {
+            actuator_id,
+            version,
+        } => {
+            log::info!("Knot {hardware_uid} applied configuration for actuator_id={actuator_id} version={version}");
         }
         KnotActuatorMessage::ConfigRejected {
-            config_id,
+            actuator_id,
             version,
             reason,
         } => {
-            log::error!("Knot {hardware_uid} rejected actuator config {config_id} version={version} reason={reason}");
+            log::error!("Knot {hardware_uid} rejected configuration for actuator_id={actuator_id} version={version} reason={reason}");
         }
         KnotActuatorMessage::StateChanged {
             actuator_id,
@@ -34,7 +37,6 @@ pub(crate) async fn handle_actuator_runtime_event(
             sensor_id,
             sensor_value,
             active,
-            ..
         } => {
             if !sensor_value.is_finite() {
                 return Err(HubActuatorError::InvalidReport);
@@ -42,15 +44,15 @@ pub(crate) async fn handle_actuator_runtime_event(
             log::info!("Knot {hardware_uid} actuator decision actuator_id={actuator_id} rule_id={rule_id} sensor_id={sensor_id} value={sensor_value} active={active}");
         }
         KnotActuatorMessage::RuntimeStatus { actuators } => {
-            for actuator in actuators {
+            for status in actuators {
                 let version =
-                    i64::try_from(actuator.version).map_err(|_| HubActuatorError::InvalidReport)?;
+                    i64::try_from(status.version).map_err(|_| HubActuatorError::InvalidReport)?;
                 match actuators::update_actuator_runtime_status(
                     &mut **txn,
                     knot.id,
-                    actuator.config_id,
+                    status.actuator_id,
                     version,
-                    actuator.enabled,
+                    status.enabled,
                 )
                 .await
                 {

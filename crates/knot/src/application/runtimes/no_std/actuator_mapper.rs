@@ -15,7 +15,6 @@ use arksync_protocol::knot::{
 
 pub(super) fn actuator_config(config: KnotActuatorConfig) -> ActuatorConfig {
     ActuatorConfig {
-        config_id: config.config_id,
         version: config.version,
         enabled: config.enabled,
         device_uid: config.device_uid,
@@ -74,27 +73,26 @@ pub(super) fn actuator_config(config: KnotActuatorConfig) -> ActuatorConfig {
 pub fn knot_actuator_message(event: ActuatorMessage) -> Option<KnotActuatorMessage> {
     Some(match event {
         ActuatorMessage::ConfigApplied(applied) => KnotActuatorMessage::ConfigApplied {
-            config_id: applied.config_id,
+            actuator_id: applied.actuator_id,
             version: applied.version,
         },
         ActuatorMessage::ConfigRejected(rejected) => KnotActuatorMessage::ConfigRejected {
-            config_id: rejected.config_id,
+            actuator_id: rejected.actuator_id,
             version: rejected.version,
             reason: rejected.reason,
         },
-        ActuatorMessage::RuntimeStatus(status) => KnotActuatorMessage::RuntimeStatus {
-            actuators: status
+        ActuatorMessage::RuntimeStatus(snapshot) => KnotActuatorMessage::RuntimeStatus {
+            actuators: snapshot
                 .actuators
                 .into_iter()
-                .map(|actuator| KnotActuatorStatus {
-                    config_id: actuator.config_id,
-                    version: actuator.version,
-                    enabled: actuator.enabled,
+                .map(|status| KnotActuatorStatus {
+                    actuator_id: status.actuator_id,
+                    version: status.version,
+                    enabled: status.enabled,
                 })
                 .collect(),
         },
         ActuatorMessage::ActuatorStateChanged(state) => KnotActuatorMessage::StateChanged {
-            config_id: state.config_id,
             actuator_id: state.actuator_id,
             rule_id: state.rule_id,
             sensor_id: state.sensor_id,

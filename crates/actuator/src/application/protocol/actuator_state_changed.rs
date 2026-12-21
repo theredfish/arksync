@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ActuatorStateChanged {
-    pub config_id: ActuatorId,
     pub actuator_id: ActuatorId,
     pub rule_id: ActuatorRuleId,
     pub sensor_id: SensorId,

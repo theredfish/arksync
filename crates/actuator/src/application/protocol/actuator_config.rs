@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ActuatorConfig {
-    pub config_id: ActuatorId,
     pub version: u64,
     pub enabled: bool,
     pub device_uid: String,

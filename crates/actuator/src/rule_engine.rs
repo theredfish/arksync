@@ -18,7 +18,6 @@ pub struct SensorValue {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActuatorDecision {
-    pub config_id: ActuatorId,
     pub actuator_id: ActuatorId,
     pub rule_id: ActuatorRuleId,
     pub sensor_id: SensorId,
@@ -28,7 +27,6 @@ pub struct ActuatorDecision {
 
 #[derive(Clone, Debug, PartialEq)]
 struct RuntimeRule {
-    config_id: ActuatorId,
     actuator_id: ActuatorId,
     rule: ActuatorRuleConfig,
     last_active: Option<bool>,
@@ -59,13 +57,12 @@ impl RuleEngine {
                     let last_active = previous_rules
                         .iter()
                         .find(|runtime_rule| {
-                            runtime_rule.config_id == config.config_id
+                            runtime_rule.actuator_id == config.actuator.id
                                 && runtime_rule.rule.rule_id == rule.rule_id
                         })
                         .and_then(|runtime_rule| runtime_rule.last_active);
 
                     RuntimeRule {
-                        config_id: config.config_id,
                         actuator_id: config.actuator.id,
                         rule,
                         last_active,
@@ -110,7 +107,6 @@ impl RuntimeRule {
         self.last_active = Some(active);
 
         Some(ActuatorDecision {
-            config_id: self.config_id,
             actuator_id: self.actuator_id,
             rule_id: self.rule.rule_id,
             sensor_id: value.sensor_id,
@@ -157,7 +153,6 @@ mod tests {
 
     fn relay_config() -> ActuatorConfig {
         ActuatorConfig {
-            config_id: ActuatorId::from_bytes([1; 16]),
             version: 1,
             enabled: true,
             device_uid: "relay-gpio17".to_string(),
@@ -191,30 +186,54 @@ mod tests {
     #[test]
     fn threshold_rule_switches_relay_on_and_off_on_transitions() {
         let config = relay_config();
+        let sensor_id = config.rules[0].sensor_id;
         let mut engine = RuleEngine::new();
         engine.replace_actuator_configs([&config]);
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: SensorId::from_bytes([3; 16]),
+            sensor_id,
             value: 40.0,
         });
 
         assert_eq!(decisions.len(), 1);
+        assert_eq!(decisions[0].actuator_id, config.actuator.id);
         assert!(decisions[0].active);
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: SensorId::from_bytes([3; 16]),
+            sensor_id,
             value: 40.1,
         });
 
         assert!(decisions.is_empty());
 
         let decisions = engine.evaluate(&SensorValue {
-            sensor_id: SensorId::from_bytes([3; 16]),
+            sensor_id,
             value: 39.9,
         });
 
         assert_eq!(decisions.len(), 1);
         assert!(!decisions[0].active);
+    }
+
+    #[test]
+    fn reloading_a_rule_preserves_its_state_only_for_the_same_actuator() {
+        let mut config = relay_config();
+        let reading = SensorValue {
+            sensor_id: config.rules[0].sensor_id,
+            value: 41.0,
+        };
+        let mut engine = RuleEngine::new();
+        engine.replace_actuator_configs([&config]);
+        assert_eq!(engine.evaluate(&reading).len(), 1);
+
+        config.version += 1;
+        engine.replace_actuator_configs([&config]);
+        assert!(engine.evaluate(&reading).is_empty());
+
+        config.actuator.id = ActuatorId::from_bytes([4; 16]);
+        engine.replace_actuator_configs([&config]);
+        let decisions = engine.evaluate(&reading);
+        assert_eq!(decisions.len(), 1);
+        assert_eq!(decisions[0].actuator_id, config.actuator.id);
     }
 }

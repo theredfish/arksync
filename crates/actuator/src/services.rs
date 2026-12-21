@@ -53,10 +53,10 @@ impl<'bus> ActuatorService<'bus> {
         match message {
             ActuatorMessage::AddActuator(command) => self.add_actuator(command, occurred_at),
             ActuatorMessage::EnableActuator(command) => {
-                self.set_enabled(command.config_id, command.version, true, occurred_at);
+                self.set_enabled(command.actuator_id, command.version, true, occurred_at);
             }
             ActuatorMessage::DisableActuator(command) => {
-                self.set_enabled(command.config_id, command.version, false, occurred_at);
+                self.set_enabled(command.actuator_id, command.version, false, occurred_at);
             }
             ActuatorMessage::RemoveActuator(command) => self.remove_actuator(command, occurred_at),
             ActuatorMessage::ConfigApplied(_)
@@ -81,7 +81,6 @@ impl<'bus> ActuatorService<'bus> {
             self.emit(
                 occurred_at,
                 ActuatorMessage::ActuatorStateChanged(ActuatorStateChanged {
-                    config_id: decision.config_id,
                     actuator_id: decision.actuator_id,
                     rule_id: decision.rule_id,
                     sensor_id: decision.sensor_id,
@@ -95,17 +94,17 @@ impl<'bus> ActuatorService<'bus> {
     }
 
     fn add_actuator(&mut self, command: AddActuator, occurred_at: DateTime<Utc>) {
-        let config_id = command.config.config_id;
+        let actuator_id = command.config.actuator.id;
         let version = command.config.version;
 
         if let Some(config) = self
             .configs
             .iter_mut()
-            .find(|config| config.config_id == config_id)
+            .find(|config| config.actuator.id == actuator_id)
         {
             if config.version > version {
                 self.reject_config(
-                    config_id,
+                    actuator_id,
                     version,
                     "received stale actuator config version",
                     occurred_at,
@@ -119,12 +118,12 @@ impl<'bus> ActuatorService<'bus> {
         }
 
         self.reload_rules();
-        self.apply_config(config_id, version, occurred_at);
+        self.apply_config(actuator_id, version, occurred_at);
     }
 
     fn set_enabled(
         &mut self,
-        config_id: ActuatorId,
+        actuator_id: ActuatorId,
         version: u64,
         enabled: bool,
         occurred_at: DateTime<Utc>,
@@ -132,15 +131,20 @@ impl<'bus> ActuatorService<'bus> {
         let Some(config) = self
             .configs
             .iter_mut()
-            .find(|config| config.config_id == config_id)
+            .find(|config| config.actuator.id == actuator_id)
         else {
-            self.reject_config(config_id, version, "actuator config not found", occurred_at);
+            self.reject_config(
+                actuator_id,
+                version,
+                "actuator config not found",
+                occurred_at,
+            );
             return;
         };
 
         if config.version > version {
             self.reject_config(
-                config_id,
+                actuator_id,
                 version,
                 "received stale actuator config version",
                 occurred_at,
@@ -151,17 +155,17 @@ impl<'bus> ActuatorService<'bus> {
         config.version = version;
         config.enabled = enabled;
         self.reload_rules();
-        self.apply_config(config_id, version, occurred_at);
+        self.apply_config(actuator_id, version, occurred_at);
     }
 
     fn remove_actuator(&mut self, command: RemoveActuator, occurred_at: DateTime<Utc>) {
         let Some(index) = self
             .configs
             .iter()
-            .position(|config| config.config_id == command.config_id)
+            .position(|config| config.actuator.id == command.actuator_id)
         else {
             self.reject_config(
-                command.config_id,
+                command.actuator_id,
                 command.version,
                 "actuator config not found",
                 occurred_at,
@@ -169,22 +173,25 @@ impl<'bus> ActuatorService<'bus> {
             return;
         };
 
-        let removed = self.configs.remove(index);
+        self.configs.remove(index);
         self.reload_rules();
-        self.apply_config(removed.config_id, command.version, occurred_at);
+        self.apply_config(command.actuator_id, command.version, occurred_at);
     }
 
-    fn apply_config(&mut self, config_id: ActuatorId, version: u64, occurred_at: DateTime<Utc>) {
+    fn apply_config(&mut self, actuator_id: ActuatorId, version: u64, occurred_at: DateTime<Utc>) {
         self.emit(
             occurred_at,
-            ActuatorMessage::ConfigApplied(ConfigApplied { config_id, version }),
+            ActuatorMessage::ConfigApplied(ConfigApplied {
+                actuator_id,
+                version,
+            }),
         );
         self.emit_runtime_status(occurred_at);
     }
 
     fn reject_config(
         &mut self,
-        config_id: ActuatorId,
+        actuator_id: ActuatorId,
         version: u64,
         reason: &str,
         occurred_at: DateTime<Utc>,
@@ -192,7 +199,7 @@ impl<'bus> ActuatorService<'bus> {
         self.emit(
             occurred_at,
             ActuatorMessage::ConfigRejected(ConfigRejected {
-                config_id,
+                actuator_id,
                 version,
                 reason: reason.to_string(),
             }),
@@ -209,7 +216,7 @@ impl<'bus> ActuatorService<'bus> {
                     .configs
                     .iter()
                     .map(|config| ActuatorRuntimeStatus {
-                        config_id: config.config_id,
+                        actuator_id: config.actuator.id,
                         version: config.version,
                         enabled: config.enabled,
                     })

@@ -8,6 +8,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ConfigApplied {
-    pub config_id: ActuatorId,
+    pub actuator_id: ActuatorId,
     pub version: u64,
 }

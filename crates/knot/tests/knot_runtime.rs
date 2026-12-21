@@ -8,15 +8,16 @@ use arksync_knot::application::{
 #[cfg(feature = "knot-nostd-runtime")]
 use {
     arksync_actuator::application::protocol::ActuatorMessage,
-    arksync_event_router::{EventEnvelope, EventRouter},
-    arksync_ids::{ActuatorId, ActuatorRuleId, KnotId, SensorId},
+    arksync_event_router::{EventEnvelope, EventId, EventRouter},
+    arksync_ids::{ActuatorId, ActuatorRuleId, HubId, KnotId, SensorId},
     arksync_knot::application::knot_actuator_message,
     arksync_protocol::knot::{
         KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
         KnotActuatorKind, KnotActuatorMessage, KnotActuatorProtocol, KnotActuatorRule,
-        KnotActuatorRuleAssertion, KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection,
-        KnotSensorBinding,
+        KnotActuatorRuleAssertion, KnotActuatorRuleEffect, KnotConfig, KnotControlMessage,
+        KnotEnvelope, KnotGpioActuatorConnection, KnotSensorBinding,
     },
+    arksync_protocol::{decode_frame, encode_frame, ArkSyncActor},
     chrono::{DateTime, Utc},
 };
 
@@ -58,19 +59,18 @@ fn knot_runtime_rejects_duplicate_listening_commands() {
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
-fn actuator_config() -> KnotActuatorConfig {
+fn actuator_config(id: ActuatorId, pin: u16) -> KnotActuatorConfig {
     KnotActuatorConfig {
-        config_id: ActuatorId::from_bytes([4; 16]),
         version: 1,
         enabled: true,
-        device_uid: "relay-gpio17".to_string(),
+        device_uid: format!("relay-gpio{pin}"),
         actuator: KnotActuatorDescriptor {
-            id: ActuatorId::from_bytes([4; 16]),
+            id,
             kind: KnotActuatorKind::Relay,
             backend: KnotActuatorBackend::LinuxGpiod,
             protocol: KnotActuatorProtocol::Gpio,
             connection: KnotActuatorConnection::Gpio(KnotGpioActuatorConnection {
-                pin: 17,
+                pin,
                 pin_scheme: Some("bcm".to_string()),
                 active_low: true,
             }),
@@ -92,7 +92,48 @@ fn config() -> KnotConfig {
         version: 1,
         knot_id: KnotId::from_bytes([2; 16]),
         sensor_bindings: vec![],
-        actuator_configs: vec![actuator_config()],
+        actuator_configs: vec![actuator_config(ActuatorId::from_bytes([4; 16]), 17)],
+    }
+}
+
+#[cfg(feature = "knot-nostd-runtime")]
+#[test]
+fn actuator_config_and_state_frames_carry_the_actuator_id_once() {
+    let config = config();
+    let actuator_id = config.actuator_configs[0].actuator.id;
+    let command = KnotEnvelope::new_with_id(
+        EventId::from_bytes([1; 16]),
+        ArkSyncActor::Hub {
+            hub_id: HubId::from_bytes([3; 16]),
+        },
+        timestamp(),
+        KnotControlMessage::Configure(config).into(),
+    );
+    let report = KnotEnvelope::new_with_id(
+        EventId::from_bytes([5; 16]),
+        ArkSyncActor::Knot {
+            hardware_uid: "knot-1".into(),
+        },
+        timestamp(),
+        KnotActuatorMessage::StateChanged {
+            actuator_id,
+            rule_id: ActuatorRuleId::from_bytes([6; 16]),
+            sensor_id: SensorId::from_bytes([7; 16]),
+            sensor_value: 41.0,
+            active: true,
+        }
+        .into(),
+    );
+
+    let mut buffer = [0; 256];
+    for envelope in [command, report] {
+        let frame = encode_frame(&envelope, &mut buffer).unwrap();
+        let id = actuator_id.as_bytes();
+        assert_eq!(
+            frame.windows(id.len()).filter(|bytes| *bytes == id).count(),
+            1
+        );
+        assert_eq!(decode_frame(frame).unwrap(), envelope);
     }
 }
 
@@ -115,14 +156,47 @@ fn knot_runtime_applies_protocol_config_and_keeps_its_assigned_identity() {
     let [relay] = runtime.actuator_configs() else {
         panic!("expected one relay");
     };
-    assert_eq!(relay.config_id, ActuatorId::from_bytes([4; 16]));
+    assert_eq!(relay.actuator.id, ActuatorId::from_bytes([4; 16]));
     assert_eq!(relay.version, 1);
+}
+
+#[cfg(feature = "knot-nostd-runtime")]
+#[test]
+fn knot_runtime_replaces_only_the_target_actuator_across_revisions() {
+    let mut runtime = KnotRuntime::new();
+    let mut config = config();
+    let first_id = config.actuator_configs[0].actuator.id;
+    let second_id = ActuatorId::from_bytes([5; 16]);
+    config.actuator_configs.push(actuator_config(second_id, 18));
+    runtime
+        .apply_actuator_config(config.clone(), timestamp())
+        .unwrap();
+
+    config.version += 1;
+    config.actuator_configs[1].version += 1;
+    config.actuator_configs[1].enabled = false;
+    config.actuator_configs.reverse();
+    runtime.apply_actuator_config(config, timestamp()).unwrap();
+
+    let relays = runtime.actuator_configs();
+    assert_eq!(relays.len(), 2);
+    let relay = |id| {
+        relays
+            .iter()
+            .find(|config| config.actuator.id == id)
+            .unwrap()
+    };
+    assert_eq!(relay(first_id).version, 1);
+    assert!(relay(first_id).enabled);
+    assert_eq!(relay(second_id).version, 2);
+    assert!(!relay(second_id).enabled);
 }
 
 #[cfg(feature = "knot-nostd-runtime")]
 #[test]
 fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
     let mut config = config();
+    let actuator_id = config.actuator_configs[0].actuator.id;
     let sensor_id = SensorId::from_bytes([1; 16]);
     config.sensor_bindings.push(KnotSensorBinding {
         sensor_id,
@@ -151,20 +225,19 @@ fn bound_sensor_drives_a_rule_and_emits_actuator_reports() {
     assert_eq!(
         rx.try_recv().unwrap(),
         KnotActuatorMessage::ConfigApplied {
-            config_id: ActuatorId::from_bytes([4; 16]),
+            actuator_id,
             version: 1,
         }
     );
     let KnotActuatorMessage::RuntimeStatus { actuators } = rx.try_recv().unwrap() else {
         panic!("expected actuator status");
     };
-    assert_eq!(actuators[0].config_id, ActuatorId::from_bytes([4; 16]));
+    assert_eq!(actuators[0].actuator_id, actuator_id);
     runtime.observe_actuator_sensor_device_value("probe", 41.0, timestamp());
     assert_eq!(
         rx.try_recv().unwrap(),
         KnotActuatorMessage::StateChanged {
-            config_id: ActuatorId::from_bytes([4; 16]),
-            actuator_id: ActuatorId::from_bytes([4; 16]),
+            actuator_id,
             rule_id: ActuatorRuleId::from_bytes([5; 16]),
             sensor_id,
             sensor_value: 41.0,

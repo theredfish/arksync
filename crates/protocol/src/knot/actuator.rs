@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum KnotActuatorMessage {
     ConfigApplied {
-        config_id: ActuatorId,
+        actuator_id: ActuatorId,
         version: u64,
     },
     ConfigRejected {
-        config_id: ActuatorId,
+        actuator_id: ActuatorId,
         version: u64,
         reason: String,
     },
@@ -23,7 +23,6 @@ pub enum KnotActuatorMessage {
     },
     /// Decision made by a rule, independent of physical driver feedback.
     StateChanged {
-        config_id: ActuatorId,
         actuator_id: ActuatorId,
         rule_id: ActuatorRuleId,
         sensor_id: SensorId,
@@ -34,7 +33,7 @@ pub enum KnotActuatorMessage {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnotActuatorStatus {
-    pub config_id: ActuatorId,
+    pub actuator_id: ActuatorId,
     pub version: u64,
     pub enabled: bool,
 }
