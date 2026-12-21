@@ -2,72 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use arksync_actuator::application::protocol::{
-    ActuatorBackend, ActuatorConfig, ActuatorConnection, ActuatorDescriptor, ActuatorKind,
-    ActuatorMessage, ActuatorProtocol, ActuatorRuleAssertion, ActuatorRuleConfig,
-    ActuatorRuleEffect, GpioActuatorConnection,
-};
-use arksync_protocol::knot::{
-    KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorKind,
-    KnotActuatorMessage, KnotActuatorProtocol, KnotActuatorRuleAssertion, KnotActuatorRuleEffect,
-    KnotActuatorStatus,
-};
-
-pub(super) fn actuator_config(config: KnotActuatorConfig) -> ActuatorConfig {
-    ActuatorConfig {
-        version: config.version,
-        enabled: config.enabled,
-        device_uid: config.device_uid,
-        actuator: ActuatorDescriptor {
-            id: config.actuator.id,
-            kind: match config.actuator.kind {
-                KnotActuatorKind::Relay => ActuatorKind::Relay,
-            },
-            backend: match config.actuator.backend {
-                KnotActuatorBackend::LinuxGpiod => ActuatorBackend::LinuxGpiod,
-                KnotActuatorBackend::EspGpio => ActuatorBackend::EspGpio,
-            },
-            protocol: match config.actuator.protocol {
-                KnotActuatorProtocol::Gpio => ActuatorProtocol::Gpio,
-            },
-            connection: match config.actuator.connection {
-                KnotActuatorConnection::Gpio(connection) => {
-                    ActuatorConnection::Gpio(GpioActuatorConnection {
-                        pin: connection.pin,
-                        pin_scheme: connection.pin_scheme,
-                        active_low: connection.active_low,
-                    })
-                }
-            },
-            channels: config.actuator.channels,
-            model: config.actuator.model,
-        },
-        rules: config
-            .rules
-            .into_iter()
-            .map(|rule| ActuatorRuleConfig {
-                rule_id: rule.rule_id,
-                version: rule.version,
-                enabled: rule.enabled,
-                sensor_id: rule.sensor_id,
-                assertion: match rule.assertion {
-                    KnotActuatorRuleAssertion::GreaterThanOrEqual { threshold } => {
-                        ActuatorRuleAssertion::GreaterThanOrEqual { threshold }
-                    }
-                },
-                effect: match rule.effect {
-                    KnotActuatorRuleEffect::SetActiveWhenMatched {
-                        active_when_matched,
-                        active_when_unmatched,
-                    } => ActuatorRuleEffect::SetActiveWhenMatched {
-                        active_when_matched,
-                        active_when_unmatched,
-                    },
-                },
-            })
-            .collect(),
-    }
-}
+use arksync_actuator::application::protocol::ActuatorMessage;
+use arksync_protocol::knot::KnotActuatorMessage;
 
 /// Map observations to the wire contract. Local commands never leave the Knot.
 pub fn knot_actuator_message(event: ActuatorMessage) -> Option<KnotActuatorMessage> {
@@ -82,15 +18,7 @@ pub fn knot_actuator_message(event: ActuatorMessage) -> Option<KnotActuatorMessa
             reason: rejected.reason,
         },
         ActuatorMessage::RuntimeStatus(snapshot) => KnotActuatorMessage::RuntimeStatus {
-            actuators: snapshot
-                .actuators
-                .into_iter()
-                .map(|status| KnotActuatorStatus {
-                    actuator_id: status.actuator_id,
-                    version: status.version,
-                    enabled: status.enabled,
-                })
-                .collect(),
+            actuators: snapshot.actuators,
         },
         ActuatorMessage::ActuatorStateChanged(state) => KnotActuatorMessage::StateChanged {
             actuator_id: state.actuator_id,

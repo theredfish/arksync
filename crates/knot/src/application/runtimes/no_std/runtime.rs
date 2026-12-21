@@ -7,7 +7,6 @@ use alloc::vec::Vec;
 use core::marker::PhantomData;
 #[cfg(feature = "knot-nostd-runtime")]
 use {
-    super::actuator_mapper::actuator_config,
     arksync_actuator::application::protocol::{ActuatorConfig, ActuatorMessage, AddActuator},
     arksync_actuator::services::ActuatorService,
     arksync_event_router::EventPublisher,
@@ -175,7 +174,7 @@ impl<'bus> KnotRuntime<'bus> {
         self.knot_id = Some(config.knot_id);
         self.sensor_bindings = config.sensor_bindings;
 
-        for config in config.actuator_configs.into_iter().map(actuator_config) {
+        for config in config.actuator_configs {
             #[cfg(feature = "log")]
             log::info!(
                 "Knot applying configuration actuator_id={} version={} rules={}",

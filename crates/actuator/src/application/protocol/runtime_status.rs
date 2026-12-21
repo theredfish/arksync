@@ -2,8 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+use super::ActuatorRuntimeStatus;
 use alloc::vec::Vec;
-use arksync_ids::{ActuatorId, ActuatorRuleId, SensorId};
+use arksync_ids::{ActuatorRuleId, SensorId};
 use serde::{Deserialize, Serialize};
 
 /// Snapshot of the actuator runtime state emitted by a Knot.
@@ -31,18 +32,6 @@ pub struct RuleRuntimeStatus {
     /// Configuration version currently applied by the Knot.
     pub version: u64,
     /// Whether this rule is currently enabled in the runtime.
-    pub enabled: bool,
-}
-
-/// Runtime status for one actuator configuration applied on a Knot.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub struct ActuatorRuntimeStatus {
-    /// Stable actuator identifier assigned by the Hub.
-    pub actuator_id: ActuatorId,
-    /// Configuration version currently applied by the Knot.
-    pub version: u64,
-    /// Whether this actuator is currently enabled in the runtime.
     pub enabled: bool,
 }
 

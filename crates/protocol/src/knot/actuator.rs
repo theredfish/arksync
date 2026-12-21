@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::{string::String, vec::Vec};
+pub use arksync_device_model::actuator::ActuatorRuntimeStatus as KnotActuatorStatus;
 use arksync_ids::{ActuatorId, ActuatorRuleId, SensorId};
 use serde::{Deserialize, Serialize};
 
@@ -29,11 +30,4 @@ pub enum KnotActuatorMessage {
         sensor_value: f64,
         active: bool,
     },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KnotActuatorStatus {
-    pub actuator_id: ActuatorId,
-    pub version: u64,
-    pub enabled: bool,
 }

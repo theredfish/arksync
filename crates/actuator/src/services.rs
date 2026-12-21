@@ -7,8 +7,8 @@ use alloc::vec::Vec;
 use arksync_ids::{ActuatorId, SensorId};
 
 use crate::application::protocol::{
-    ActuatorConfig, ActuatorMessage, ActuatorRuntimeStatus, ActuatorStateChanged, AddActuator,
-    ConfigApplied, ConfigRejected, RemoveActuator, RuntimeStatus,
+    ActuatorConfig, ActuatorMessage, ActuatorRuntimeStatus, AddActuator, ConfigApplied,
+    ConfigRejected, RemoveActuator, RuntimeStatus,
 };
 use crate::rule_engine::{RuleEngine, SensorValue};
 use arksync_event_router::{EventEnvelope, EventId, EventPublisher};
@@ -78,16 +78,7 @@ impl<'bus> ActuatorService<'bus> {
         }
 
         for decision in decisions {
-            self.emit(
-                occurred_at,
-                ActuatorMessage::ActuatorStateChanged(ActuatorStateChanged {
-                    actuator_id: decision.actuator_id,
-                    rule_id: decision.rule_id,
-                    sensor_id: decision.sensor_id,
-                    sensor_value: decision.sensor_value,
-                    active: decision.active,
-                }),
-            );
+            self.emit(occurred_at, ActuatorMessage::ActuatorStateChanged(decision));
         }
 
         self.emit_runtime_status(occurred_at);

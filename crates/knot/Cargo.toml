@@ -24,6 +24,7 @@ uuid-v4 = ["arksync-ids/uuid-v4", "arksync-event-router/uuid-v4", "arksync-utils
 
 [dependencies]
 arksync-actuator = { workspace = true, optional = true }
+arksync-device-model.workspace = true
 arksync-event-router.workspace = true
 arksync-ids.workspace = true
 arksync-protocol.workspace = true

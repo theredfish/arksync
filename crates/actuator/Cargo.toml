@@ -14,6 +14,7 @@ esp-gpio = []
 linux-gpio = ["dep:gpiocdev"]
 
 [dependencies]
+arksync-device-model.workspace = true
 arksync-event-router.workspace = true
 arksync-ids.workspace = true
 chrono.workspace = true

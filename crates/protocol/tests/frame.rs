@@ -188,3 +188,55 @@ fn documented_minimal_hello_matches_the_wire_format() {
         ]
     );
 }
+
+#[test]
+fn actuator_settings_and_rules_have_a_stable_v1_representation() {
+    use arksync_protocol::knot::{
+        KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
+        KnotActuatorKind, KnotActuatorProtocol, KnotActuatorRule, KnotActuatorRuleAssertion,
+        KnotActuatorRuleEffect, KnotGpioActuatorConnection,
+    };
+    let config = KnotActuatorConfig {
+        version: 3,
+        enabled: true,
+        device_uid: "r1".into(),
+        actuator: KnotActuatorDescriptor {
+            id: ActuatorId::from_bytes([1; 16]),
+            kind: KnotActuatorKind::Relay,
+            backend: KnotActuatorBackend::EspGpio,
+            protocol: KnotActuatorProtocol::Gpio,
+            connection: KnotActuatorConnection::Gpio(KnotGpioActuatorConnection {
+                pin: 17,
+                pin_scheme: None,
+                active_low: true,
+            }),
+            channels: Some(2),
+            model: None,
+        },
+        rules: vec![KnotActuatorRule {
+            rule_id: ActuatorRuleId::from_bytes([2; 16]),
+            version: 7,
+            enabled: true,
+            sensor_id: SensorId::from_bytes([3; 16]),
+            assertion: KnotActuatorRuleAssertion::GreaterThanOrEqual { threshold: 40.0 },
+            effect: KnotActuatorRuleEffect::SetActiveWhenMatched {
+                active_when_matched: true,
+                active_when_unmatched: false,
+            },
+        }],
+    };
+    let mut buffer = [0; 128];
+    let encoded = postcard::to_slice(&config, &mut buffer).unwrap();
+    assert_eq!(
+        encoded,
+        &[
+            3, 1, 2, 114, 49, 1, 1, 1, 1, 1, 1, 65, 1, 129, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 17, 0,
+            1, 1, 4, 0, 1, 2, 2, 2, 2, 2, 2, 66, 2, 130, 2, 2, 2, 2, 2, 2, 2, 7, 1, 3, 3, 3, 3, 3,
+            3, 67, 3, 131, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 68, 64, 0, 1, 0,
+        ]
+    );
+    assert_eq!(
+        postcard::from_bytes::<KnotActuatorConfig>(encoded).unwrap(),
+        config
+    );
+}

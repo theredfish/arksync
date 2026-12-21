@@ -4,9 +4,9 @@
 
 //! Runtime-independent wire contracts shared by ArkSync actors.
 //!
-//! The types in this crate are protocol DTOs. Runtime and domain crates map
-//! their internal models explicitly so internal refactors do not silently
-//! change the Postcard wire representation.
+//! Device data with the same representation in the runtime and on the wire
+//! comes from `arksync-device-model`. Adapters translate differing models.
+//! Changes to shared fields and variants must preserve the Postcard contract.
 
 #![no_std]
 

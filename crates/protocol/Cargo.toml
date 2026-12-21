@@ -8,6 +8,7 @@ license.workspace = true
 default = []
 
 [dependencies]
+arksync-device-model.workspace = true
 arksync-event-router.workspace = true
 arksync-ids.workspace = true
 arksync-macros.workspace = true

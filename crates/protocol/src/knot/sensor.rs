@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::{string::String, vec::Vec};
+pub use arksync_device_model::sensor::SerialPortMetadata as KnotSerialPort;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -61,13 +62,6 @@ pub struct KnotSensorDescriptor {
 pub enum KnotSensorConnection {
     Uart(KnotSerialPort),
     I2c { address: u8 },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KnotSerialPort {
-    pub port_name: String,
-    pub serial_number: String,
-    pub baud_rate: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

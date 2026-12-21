@@ -3,27 +3,12 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use alloc::vec::Vec;
-use arksync_ids::{ActuatorId, ActuatorRuleId, SensorId};
+use arksync_ids::ActuatorId;
 
-use crate::application::protocol::{
-    ActuatorConfig, ActuatorRuleAssertion, ActuatorRuleConfig, ActuatorRuleEffect,
-    RuleRuntimeStatus,
+use crate::application::protocol::{ActuatorConfig, ActuatorRuleConfig, RuleRuntimeStatus};
+pub use crate::application::protocol::{
+    ActuatorStateChanged as ActuatorDecision, SensorValueSnapshot as SensorValue,
 };
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct SensorValue {
-    pub sensor_id: SensorId,
-    pub value: f64,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct ActuatorDecision {
-    pub actuator_id: ActuatorId,
-    pub rule_id: ActuatorRuleId,
-    pub sensor_id: SensorId,
-    pub sensor_value: f64,
-    pub active: bool,
-}
 
 #[derive(Clone, Debug, PartialEq)]
 struct RuntimeRule {
@@ -116,40 +101,16 @@ impl RuntimeRule {
     }
 }
 
-impl ActuatorRuleAssertion {
-    pub fn evaluate(&self, sensor_value: f64) -> bool {
-        match self {
-            Self::GreaterThanOrEqual { threshold } => sensor_value >= *threshold,
-        }
-    }
-}
-
-impl ActuatorRuleEffect {
-    pub fn active_for_match(&self, matched: bool) -> bool {
-        match self {
-            Self::SetActiveWhenMatched {
-                active_when_matched,
-                active_when_unmatched,
-            } => {
-                if matched {
-                    *active_when_matched
-                } else {
-                    *active_when_unmatched
-                }
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::application::protocol::{
         ActuatorBackend, ActuatorConnection, ActuatorDescriptor, ActuatorKind, ActuatorProtocol,
-        GpioActuatorConnection,
+        ActuatorRuleAssertion, ActuatorRuleEffect, GpioActuatorConnection,
     };
     use alloc::string::ToString;
     use alloc::vec;
+    use arksync_ids::{ActuatorRuleId, SensorId};
 
     fn relay_config() -> ActuatorConfig {
         ActuatorConfig {

@@ -5,19 +5,18 @@
 use arksync_protocol::knot::{
     KnotMeasurementUnit, KnotSensorConnection, KnotSensorDescriptor, KnotSensorKind,
     KnotSensorMeasurement, KnotSensorMeasurementBatch, KnotSensorMessage, KnotSensorPlugged,
-    KnotSensorProvisioned, KnotSensorProvisioningConflict, KnotSerialPort,
+    KnotSensorProvisioned, KnotSensorProvisioningConflict,
 };
 use arksync_sensor::core::MeasurementUnit;
 use arksync_sensor::infrastructure::events::{
     MeasuredSensor, SensorConnectionMetadata, SensorEvent, SensorKind,
 };
-use arksync_sensor::serial_port::SerialPortMetadata;
 
 pub(super) fn knot_sensor_message(event: SensorEvent) -> KnotSensorMessage {
     match event {
         SensorEvent::SerialSensorPlugged(plugged) => {
             KnotSensorMessage::Plugged(KnotSensorPlugged {
-                connection: KnotSensorConnection::Uart(serial_port(plugged.metadata)),
+                connection: KnotSensorConnection::Uart(plugged.metadata),
             })
         }
         SensorEvent::SensorProvisioned(provisioned) => {
@@ -54,20 +53,10 @@ fn sensor_descriptor(sensor: MeasuredSensor) -> KnotSensorDescriptor {
             SensorKind::Custom => KnotSensorKind::Custom,
         },
         connection: match sensor.connection {
-            SensorConnectionMetadata::Uart(metadata) => {
-                KnotSensorConnection::Uart(serial_port(metadata))
-            }
+            SensorConnectionMetadata::Uart(metadata) => KnotSensorConnection::Uart(metadata),
             SensorConnectionMetadata::I2c { address } => KnotSensorConnection::I2c { address },
         },
         firmware: sensor.firmware,
-    }
-}
-
-fn serial_port(metadata: SerialPortMetadata) -> KnotSerialPort {
-    KnotSerialPort {
-        port_name: metadata.port_name,
-        serial_number: metadata.serial_number,
-        baud_rate: metadata.baud_rate,
     }
 }
 

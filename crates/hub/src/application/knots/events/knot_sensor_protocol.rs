@@ -14,7 +14,6 @@ use arksync_sensor::infrastructure::events::{
     MeasuredSensor, SensorConnectionMetadata, SensorEvent, SensorMeasurement,
     SensorMeasurementRecorded, SensorProvisioned, SensorProvisioningConflict, SerialSensorPlugged,
 };
-use arksync_sensor::serial_port::SerialPortMetadata;
 use chrono::{DateTime, Utc};
 use eyre::{eyre, Result, WrapErr};
 use sqlx::PgTransaction;
@@ -53,7 +52,7 @@ pub(super) async fn handle_knot_sensor_protocol(
                     source,
                     occurred_at,
                     SensorEvent::SerialSensorPlugged(SerialSensorPlugged {
-                        metadata: serial_port(metadata),
+                        metadata: metadata.clone(),
                     }),
                 ));
             }
@@ -162,21 +161,13 @@ fn measured_sensor(sensor: &KnotSensorDescriptor) -> MeasuredSensor {
         },
         connection: match &sensor.connection {
             KnotSensorConnection::Uart(metadata) => {
-                SensorConnectionMetadata::Uart(serial_port(metadata))
+                SensorConnectionMetadata::Uart(metadata.clone())
             }
             KnotSensorConnection::I2c { address } => {
                 SensorConnectionMetadata::I2c { address: *address }
             }
         },
         firmware: sensor.firmware,
-    }
-}
-
-fn serial_port(metadata: &arksync_protocol::knot::KnotSerialPort) -> SerialPortMetadata {
-    SerialPortMetadata {
-        port_name: metadata.port_name.clone(),
-        serial_number: metadata.serial_number.clone(),
-        baud_rate: metadata.baud_rate,
     }
 }
 

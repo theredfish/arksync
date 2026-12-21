@@ -1009,6 +1009,16 @@ async fn actuator_reports_are_scoped_to_the_knot_and_replayed_without_overwritin
     assert_eq!(relay_config.actuator.id, relay.id);
     assert_eq!(relay_config.rules[0].sensor_id, sensor.id);
 
+    // Stored deliveries and duplicate replies use the original protocol JSON.
+    let settings = serde_json::to_value(relay_config)?;
+    assert_eq!(settings["actuator"]["kind"], "Relay");
+    assert_eq!(settings["actuator"]["backend"], "LinuxGpiod");
+    assert_eq!(settings["actuator"]["connection"]["Gpio"]["pin"], 17);
+    assert_eq!(
+        settings["rules"][0]["assertion"]["GreaterThanOrEqual"]["threshold"],
+        40.0,
+    );
+
     let status = |version, enabled| KnotActuatorStatus {
         actuator_id: relay_config.actuator.id,
         version,

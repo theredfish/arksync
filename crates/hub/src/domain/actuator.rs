@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use super::SensorId;
+pub use arksync_device_model::actuator::GpioActuatorConnection;
 pub use arksync_ids::{ActuatorId, ActuatorRuleId};
 use arksync_knot::domain::KnotId;
 use derive_more::{Display, FromStr};
@@ -46,14 +47,6 @@ pub enum ActuatorProtocol {
 #[serde(rename_all = "snake_case")]
 pub enum ActuatorConnection {
     Gpio(GpioActuatorConnection),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub struct GpioActuatorConnection {
-    pub pin: u16,
-    pub pin_scheme: Option<String>,
-    pub active_low: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

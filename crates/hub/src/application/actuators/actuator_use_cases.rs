@@ -14,7 +14,7 @@ use arksync_knot::domain::KnotId;
 use arksync_protocol::knot::{
     KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
     KnotActuatorKind, KnotActuatorProtocol, KnotActuatorRule, KnotActuatorRuleAssertion,
-    KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection,
+    KnotActuatorRuleEffect, KnotConfig,
 };
 use arksync_utils::uuid::new_v4;
 use sqlx::{PgExecutor, PgTransaction};
@@ -55,7 +55,7 @@ pub async fn knot_protocol_config_for_hardware_uid(
                 .map(actuator_rule_to_protocol)
                 .collect();
 
-            actuator_config_from_actuator(&actuator, rules)
+            actuator_config_from_actuator(actuator, rules)
         })
         .collect();
 
@@ -80,21 +80,30 @@ pub async fn ensure_local_demo_temperature_relay_rule(
 }
 
 fn actuator_config_from_actuator(
-    actuator: &Actuator,
+    actuator: Actuator,
     rules: Vec<KnotActuatorRule>,
 ) -> KnotActuatorConfig {
     KnotActuatorConfig {
         version: actuator.config_version as u64,
         enabled: actuator.enabled,
-        device_uid: actuator.device_uid.clone(),
+        device_uid: actuator.device_uid,
         actuator: KnotActuatorDescriptor {
             id: actuator.id,
-            kind: actuator_kind_to_protocol(actuator.kind),
-            backend: actuator_backend_to_protocol(actuator.backend),
-            protocol: actuator_protocol_to_protocol(actuator.protocol),
-            connection: actuator_connection_to_protocol(&actuator.connection),
+            kind: match actuator.kind {
+                ActuatorKind::Relay => KnotActuatorKind::Relay,
+            },
+            backend: match actuator.backend {
+                ActuatorBackend::LinuxGpiod => KnotActuatorBackend::LinuxGpiod,
+                ActuatorBackend::EspGpio => KnotActuatorBackend::EspGpio,
+            },
+            protocol: match actuator.protocol {
+                ActuatorProtocol::Gpio => KnotActuatorProtocol::Gpio,
+            },
+            connection: match actuator.connection {
+                ActuatorConnection::Gpio(connection) => KnotActuatorConnection::Gpio(connection),
+            },
             channels: actuator.channels,
-            model: actuator.model.clone(),
+            model: actuator.model,
         },
         rules,
     }
@@ -104,6 +113,7 @@ fn actuator_ids(actuators: &[Actuator]) -> Vec<ActuatorId> {
     actuators.iter().map(|actuator| actuator.id).collect()
 }
 
+// The Hub keeps the rule name. The enclosing config already identifies the actuator.
 fn actuator_rule_to_protocol(rule: &ActuatorRule) -> KnotActuatorRule {
     KnotActuatorRule {
         rule_id: rule.id,
@@ -186,35 +196,4 @@ async fn ensure_local_demo_relay_rule(
     };
 
     Ok(actuator_store::insert_actuator_rule(&mut **txn, &rule).await?)
-}
-
-fn actuator_kind_to_protocol(kind: ActuatorKind) -> KnotActuatorKind {
-    match kind {
-        ActuatorKind::Relay => KnotActuatorKind::Relay,
-    }
-}
-
-fn actuator_backend_to_protocol(backend: ActuatorBackend) -> KnotActuatorBackend {
-    match backend {
-        ActuatorBackend::LinuxGpiod => KnotActuatorBackend::LinuxGpiod,
-        ActuatorBackend::EspGpio => KnotActuatorBackend::EspGpio,
-    }
-}
-
-fn actuator_protocol_to_protocol(protocol: ActuatorProtocol) -> KnotActuatorProtocol {
-    match protocol {
-        ActuatorProtocol::Gpio => KnotActuatorProtocol::Gpio,
-    }
-}
-
-fn actuator_connection_to_protocol(connection: &ActuatorConnection) -> KnotActuatorConnection {
-    match connection {
-        ActuatorConnection::Gpio(connection) => {
-            KnotActuatorConnection::Gpio(KnotGpioActuatorConnection {
-                pin: connection.pin,
-                pin_scheme: connection.pin_scheme.clone(),
-                active_low: connection.active_low,
-            })
-        }
-    }
 }
