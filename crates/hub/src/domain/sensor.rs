@@ -6,11 +6,58 @@ pub use arksync_ids::SensorId;
 use arksync_knot::domain::{KnotEventSource, KnotId};
 use arksync_sensor::core::MeasurementUnit;
 use arksync_sensor::device_uid::DeviceUid;
-use arksync_sensor::infrastructure::events::{SensorConnectionMetadata, SensorKind};
+use arksync_sensor::infrastructure::events::{
+    SensorConnectionMetadata, SensorKind as HardwareSensorKind,
+};
 use arksync_sensor::serial_port::SerialPortMetadata;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "sensor_kind", rename_all = "snake_case")]
+pub enum SensorKind {
+    Temperature,
+    Ph,
+    Ec,
+    Humidity,
+    Co2,
+    Custom,
+}
+
+impl From<HardwareSensorKind> for SensorKind {
+    fn from(kind: HardwareSensorKind) -> Self {
+        match kind {
+            HardwareSensorKind::Temperature => Self::Temperature,
+            HardwareSensorKind::Custom => Self::Custom,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "sensor_driver", rename_all = "snake_case")]
+pub enum SensorDriver {
+    AtlasScientificEzo,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "sensor_protocol", rename_all = "snake_case")]
+pub enum SensorProtocol {
+    Uart,
+    I2c,
+}
+
+impl From<&SensorConnectionMetadata> for SensorProtocol {
+    fn from(connection: &SensorConnectionMetadata) -> Self {
+        match connection {
+            SensorConnectionMetadata::Uart(_) => Self::Uart,
+            SensorConnectionMetadata::I2c { .. } => Self::I2c,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -69,8 +116,8 @@ pub struct Sensor {
     pub device_uid: String,
     pub display_name: Option<String>,
     pub kind: SensorKind,
-    pub driver: String,
-    pub protocol: String,
+    pub driver: SensorDriver,
+    pub protocol: SensorProtocol,
     pub connection: Value,
     pub firmware: Option<f64>,
     pub measurement_interval_ms: i32,

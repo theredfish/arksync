@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use crate::application::HubSensorError;
-use crate::domain::{SensorId, SensorMeasurement, SensorMeasurementPoint, SensorTimeSeries};
+use crate::domain::{SensorId, SensorMeasurement, SensorTimeSeries};
 use crate::infrastructure::store::sensor_measurements as sensor_measurement_store;
 use arksync_event_router::EventId;
 use chrono::{DateTime, Utc};
@@ -27,7 +27,7 @@ pub async fn load_sensor_time_series(
     window_end: DateTime<Utc>,
     limit: i64,
 ) -> Result<SensorTimeSeries, HubSensorError> {
-    let measurements = sensor_measurement_store::list_sensor_measurements_in_window(
+    let points = sensor_measurement_store::list_sensor_measurement_points(
         executor,
         sensor_id,
         window_start,
@@ -35,15 +35,6 @@ pub async fn load_sensor_time_series(
         limit,
     )
     .await?;
-    let points = measurements
-        .into_iter()
-        .map(|measurement| SensorMeasurementPoint {
-            measured_at: measurement.measured_at,
-            value: measurement.value,
-            unit: measurement.unit,
-        })
-        .collect();
-
     Ok(SensorTimeSeries {
         sensor_id,
         window_start,

@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select\n            id,\n            dashboard_id,\n            sensor_id as \"sensor_id!: NullableSensorId\",\n            component_kind as \"component_kind: _\",\n            title,\n            refresh_interval_ms,\n            config\n        from dashboard_components\n        where dashboard_id = $1\n            and deleted_at is null\n        order by created_at asc\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "dashboard_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "sensor_id!: NullableSensorId",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "component_kind: _",
+        "type_info": {
+          "Custom": {
+            "name": "dashboard_component_kind",
+            "kind": {
+              "Enum": [
+                "gauge",
+                "line_chart"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "refresh_interval_ms",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "config",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3de6a610e4db7a05629993cd3d49af11dfe0e6d08728b633f2290540dbb9e1b2"
+}

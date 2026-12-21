@@ -4,7 +4,6 @@
 
 use arksync_event_router::EventId;
 use arksync_protocol::knot::KnotConfig;
-use arksync_utils::uuid::Uuid;
 use sqlx::{PgExecutor, PgTransaction};
 
 use crate::domain::KnotConfigStatus;
@@ -38,14 +37,6 @@ pub async fn insert_knot_config_delivery(
     Ok(result.rows_affected() == 1)
 }
 
-#[derive(sqlx::FromRow)]
-struct ConfigDelivery {
-    knot_id: Uuid,
-    config_version: i64,
-    status: KnotConfigStatus,
-    error: Option<String>,
-}
-
 /// Correlate and settle one delivery, preserving monotonic applied versions.
 /// A stale but legitimate result is recorded on its own delivery without replacing newer state.
 pub async fn settle_knot_config_delivery(
@@ -55,17 +46,18 @@ pub async fn settle_knot_config_delivery(
     version: u64,
     rejection: Option<&str>,
 ) -> Result<bool, sqlx::Error> {
-    let delivery: Option<ConfigDelivery> = sqlx::query_as(
+    let delivery = sqlx::query!(
         r#"
-        select d.knot_id, (d.config ->> 'version')::bigint as config_version, d.status, d.error
+        select d.knot_id, (d.config ->> 'version')::bigint as "config_version!",
+               d.status as "status: KnotConfigStatus", d.error
         from knot_config_deliveries d
         join knots k on k.id = d.knot_id
         where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null
         for update of d
         "#,
+        event_id.uuid_v4(),
+        hardware_uid,
     )
-    .bind(event_id.uuid_v4())
-    .bind(hardware_uid)
     .fetch_optional(&mut **txn)
     .await?;
     let Some(delivery) = delivery else {
@@ -115,16 +107,16 @@ pub async fn knot_config_delivery_version(
     event_id: EventId,
     hardware_uid: &str,
 ) -> Result<Option<i64>, sqlx::Error> {
-    sqlx::query_scalar(
+    sqlx::query_scalar!(
         r#"
-        select (d.config ->> 'version')::bigint
+        select (d.config ->> 'version')::bigint as "config_version!"
         from knot_config_deliveries d
         join knots k on k.id = d.knot_id
         where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null
         "#,
+        event_id.uuid_v4(),
+        hardware_uid,
     )
-    .bind(event_id.uuid_v4())
-    .bind(hardware_uid)
     .fetch_optional(executor)
     .await
 }

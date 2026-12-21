@@ -5,7 +5,6 @@
 use super::SensorId;
 pub use arksync_ids::{ActuatorId, ActuatorRuleId};
 use arksync_knot::domain::KnotId;
-use arksync_utils::uuid::Uuid;
 use derive_more::{Display, FromStr};
 use serde::{Deserialize, Serialize};
 
@@ -88,13 +87,10 @@ pub struct Actuator {
     pub model: Option<String>,
 }
 
-#[derive(Clone, Debug, sqlx::FromRow)]
+#[derive(Clone, Debug)]
 pub struct ActuatorRule {
-    #[sqlx(try_from = "Uuid")]
     pub id: ActuatorRuleId,
-    #[sqlx(try_from = "Uuid")]
     pub actuator_id: ActuatorId,
-    #[sqlx(try_from = "Uuid")]
     pub sensor_id: SensorId,
     pub name: String,
     pub config_version: i64,

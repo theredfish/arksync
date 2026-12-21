@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select d.knot_id, (d.config ->> 'version')::bigint as \"config_version!\",\n               d.status as \"status: KnotConfigStatus\", d.error\n        from knot_config_deliveries d\n        join knots k on k.id = d.knot_id\n        where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null\n        for update of d\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "knot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "config_version!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "status: KnotConfigStatus",
+        "type_info": {
+          "Custom": {
+            "name": "knot_config_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "applied",
+                "rejected"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "error",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "085905c7a75dd4463528a876b705ef25245666aa3675e94870a13d4fb0a11eb1"
+}

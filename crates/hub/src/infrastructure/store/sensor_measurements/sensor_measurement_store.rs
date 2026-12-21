@@ -4,12 +4,10 @@
 
 use sqlx::PgExecutor;
 
-use super::sensor_measurement_definitions::SensorMeasurementRecord;
-use crate::domain::{SensorId, SensorMeasurement};
-use crate::infrastructure::store::sensor_kind_as_str;
+use super::sensor_measurement_definitions::{SensorMeasurementRecord, StoredUnit};
+use crate::domain::{SensorId, SensorMeasurement, SensorMeasurementPoint};
 use arksync_event_router::EventId;
 use arksync_knot::domain::KnotEventSource;
-use arksync_utils::uuid::Uuid;
 use chrono::{DateTime, Utc};
 
 #[arksync_macros::error]
@@ -41,7 +39,7 @@ pub async fn insert_sensor_measurement(
             $2,
             $3,
             $4,
-            $5::sensor_kind,
+            $5,
             $6,
             $7,
             $8,
@@ -53,7 +51,7 @@ pub async fn insert_sensor_measurement(
     .bind(hub_id.uuid_v4())
     .bind(knot_id.uuid_v4())
     .bind(measurement.sensor_id.uuid_v4())
-    .bind(sensor_kind_as_str(measurement.kind))
+    .bind(measurement.kind)
     .bind(measurement.unit.as_str())
     .bind(measurement.value)
     .bind(measurement.measured_at)
@@ -64,26 +62,19 @@ pub async fn insert_sensor_measurement(
     Ok(())
 }
 
-pub async fn list_sensor_measurements_in_window(
+pub async fn list_sensor_measurement_points(
     executor: impl PgExecutor<'_>,
     sensor_id: SensorId,
     window_start: DateTime<Utc>,
     window_end: DateTime<Utc>,
     limit: i64,
-) -> Result<Vec<SensorMeasurement>, SensorMeasurementStoreError> {
-    let measurements = sqlx::query_as::<_, SensorMeasurementRecord>(
+) -> Result<Vec<SensorMeasurementPoint>, SensorMeasurementStoreError> {
+    let points = sqlx::query_as!(
+        SensorMeasurementPoint,
         r#"
-        select *
+        select measured_at, value, unit as "unit: StoredUnit"
         from (
-            select
-                source_parent_hub_id,
-                source_knot_id,
-                sensor_id,
-                sensor_kind::text as sensor_kind,
-                unit,
-                value,
-                measured_at,
-                received_at
+            select measured_at, value, unit
             from sensor_measurements
             where sensor_id = $1
                 and measured_at between $2 and $3
@@ -92,24 +83,21 @@ pub async fn list_sensor_measurements_in_window(
         ) recent_measurements
         order by measured_at asc
         "#,
+        sensor_id.uuid_v4(),
+        window_start,
+        window_end,
+        limit,
     )
-    .bind(sensor_id.uuid_v4())
-    .bind(window_start)
-    .bind(window_end)
-    .bind(limit)
     .fetch_all(executor)
     .await?;
 
-    Ok(measurements
-        .into_iter()
-        .map(SensorMeasurement::from)
-        .collect())
+    Ok(points)
 }
 
 pub async fn latest_sensor_id(
     executor: impl PgExecutor<'_>,
 ) -> Result<Option<SensorId>, SensorMeasurementStoreError> {
-    let sensor_id = sqlx::query_scalar::<_, Uuid>(
+    let sensor_id = sqlx::query_scalar!(
         r#"
         select sensor_id
         from sensor_measurements
@@ -126,14 +114,15 @@ pub async fn latest_sensor_id(
 pub async fn latest_sensor_measurement(
     executor: impl PgExecutor<'_>,
 ) -> Result<Option<SensorMeasurement>, SensorMeasurementStoreError> {
-    let measurement = sqlx::query_as::<_, SensorMeasurementRecord>(
+    let measurement = sqlx::query_as!(
+        SensorMeasurementRecord,
         r#"
         select
             source_parent_hub_id,
             source_knot_id,
             sensor_id,
-            sensor_kind::text as sensor_kind,
-            unit,
+            sensor_kind as "sensor_kind: _",
+            unit as "unit: StoredUnit",
             value,
             measured_at,
             received_at

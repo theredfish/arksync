@@ -1,0 +1,108 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select\n            id,\n            hub_id,\n            name,\n            hardware_uid,\n            role as \"role: _\",\n            status as \"status: _\",\n            desired_cfg_version,\n            cfg_version,\n            desired_cfg_status as \"desired_cfg_status: _\",\n            desired_cfg_error\n        from knots\n        where hardware_uid = $1\n            and deleted_at is null\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "hub_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "hardware_uid",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "role: _",
+        "type_info": {
+          "Custom": {
+            "name": "knot_role",
+            "kind": {
+              "Enum": [
+                "local_hub",
+                "remote_knot"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status: _",
+        "type_info": {
+          "Custom": {
+            "name": "knot_status",
+            "kind": {
+              "Enum": [
+                "awake",
+                "sleeping",
+                "unreachable"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "desired_cfg_version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "cfg_version",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "desired_cfg_status: _",
+        "type_info": {
+          "Custom": {
+            "name": "knot_config_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "applied",
+                "rejected"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "desired_cfg_error",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "acdc413c1504f102ea89867a1f1739dcd5d0d0740050866e8bfb7e5d17f15c85"
+}

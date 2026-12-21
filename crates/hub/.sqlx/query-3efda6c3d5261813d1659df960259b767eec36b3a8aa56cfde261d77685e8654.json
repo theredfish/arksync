@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select\n            source_parent_hub_id,\n            source_knot_id,\n            sensor_id,\n            sensor_kind as \"sensor_kind: _\",\n            unit as \"unit: StoredUnit\",\n            value,\n            measured_at,\n            received_at\n        from sensor_measurements\n        order by measured_at desc\n        limit 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source_parent_hub_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_knot_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "sensor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "sensor_kind: _",
+        "type_info": {
+          "Custom": {
+            "name": "sensor_kind",
+            "kind": {
+              "Enum": [
+                "temperature",
+                "ph",
+                "ec",
+                "humidity",
+                "co2",
+                "custom"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "unit: StoredUnit",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "value",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "measured_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "received_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3efda6c3d5261813d1659df960259b767eec36b3a8aa56cfde261d77685e8654"
+}

@@ -36,16 +36,17 @@ impl From<sqlx::Error> for ActuatorStoreError {
 pub async fn list_actuators(
     executor: impl PgExecutor<'_>,
 ) -> Result<Vec<Actuator>, ActuatorStoreError> {
-    let actuators = sqlx::query_as::<_, ActuatorRecord>(
+    let actuators = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         select
             id,
             knot_id,
             device_uid,
             display_name,
-            kind,
-            backend,
-            protocol,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -67,16 +68,17 @@ pub async fn list_actuators_by_knot_id(
     executor: impl PgExecutor<'_>,
     knot_id: KnotId,
 ) -> Result<Vec<Actuator>, ActuatorStoreError> {
-    let actuators = sqlx::query_as::<_, ActuatorRecord>(
+    let actuators = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         select
             id,
             knot_id,
             device_uid,
             display_name,
-            kind,
-            backend,
-            protocol,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -88,8 +90,8 @@ pub async fn list_actuators_by_knot_id(
         where knot_id = $1
             and deleted_at is null
         "#,
+        knot_id.uuid_v4(),
     )
-    .bind(knot_id.uuid_v4())
     .fetch_all(executor)
     .await?;
 
@@ -101,16 +103,17 @@ pub async fn actuator_by_knot_id_and_device_uid(
     knot_id: KnotId,
     device_uid: &str,
 ) -> Result<Actuator, ActuatorStoreError> {
-    let actuator = sqlx::query_as::<_, ActuatorRecord>(
+    let actuator = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         select
             id,
             knot_id,
             device_uid,
             display_name,
-            kind,
-            backend,
-            protocol,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -123,9 +126,9 @@ pub async fn actuator_by_knot_id_and_device_uid(
             and device_uid = $2
             and deleted_at is null
         "#,
+        knot_id.uuid_v4(),
+        device_uid,
     )
-    .bind(knot_id.uuid_v4())
-    .bind(device_uid)
     .fetch_optional(executor)
     .await?;
 
@@ -136,7 +139,8 @@ pub async fn insert_relay_actuator(
     executor: impl PgExecutor<'_>,
     actuator: &RelayActuator,
 ) -> Result<Actuator, ActuatorStoreError> {
-    let inserted = sqlx::query_as::<_, ActuatorRecord>(
+    let inserted = sqlx::query_as!(
+        ActuatorRecord,
         r#"
         insert into actuators (
             knot_id,
@@ -159,9 +163,9 @@ pub async fn insert_relay_actuator(
             knot_id,
             device_uid,
             display_name,
-            kind,
-            backend,
-            protocol,
+            kind as "kind: _",
+            backend as "backend: _",
+            protocol as "protocol: _",
             config_version,
             enabled,
             gpio_pin,
@@ -170,20 +174,20 @@ pub async fn insert_relay_actuator(
             channels,
             model
         "#,
+        actuator.knot_id.uuid_v4(),
+        &actuator.device_uid,
+        actuator.display_name.as_deref(),
+        ActuatorKind::Relay as _,
+        actuator.backend as _,
+        ActuatorProtocol::Gpio as _,
+        actuator.config_version,
+        actuator.enabled,
+        i32::from(actuator.connection.pin),
+        actuator.connection.pin_scheme.as_deref(),
+        actuator.connection.active_low,
+        actuator.channels,
+        actuator.model.as_deref(),
     )
-    .bind(actuator.knot_id.uuid_v4())
-    .bind(&actuator.device_uid)
-    .bind(&actuator.display_name)
-    .bind(ActuatorKind::Relay)
-    .bind(actuator.backend)
-    .bind(ActuatorProtocol::Gpio)
-    .bind(actuator.config_version)
-    .bind(actuator.enabled)
-    .bind(i32::from(actuator.connection.pin))
-    .bind(&actuator.connection.pin_scheme)
-    .bind(actuator.connection.active_low)
-    .bind(actuator.channels)
-    .bind(&actuator.model)
     .fetch_one(executor)
     .await?;
 
@@ -230,7 +234,12 @@ pub async fn list_actuator_rules_by_actuator_ids(
         return Ok(Vec::new());
     }
 
-    let rules = sqlx::query_as(
+    let ids = actuator_ids
+        .iter()
+        .map(ActuatorId::uuid_v4)
+        .collect::<Vec<_>>();
+    let rules = sqlx::query_as!(
+        ActuatorRule,
         r#"
         select
             id,
@@ -247,12 +256,7 @@ pub async fn list_actuator_rules_by_actuator_ids(
             and deleted_at is null
         order by created_at asc
         "#,
-    )
-    .bind(
-        actuator_ids
-            .iter()
-            .map(ActuatorId::uuid_v4)
-            .collect::<Vec<_>>(),
+        &ids[..],
     )
     .fetch_all(executor)
     .await?;
@@ -266,7 +270,8 @@ pub async fn actuator_rule_by_actuator_sensor_name(
     sensor_id: SensorId,
     name: &str,
 ) -> Result<ActuatorRule, ActuatorStoreError> {
-    let rule = sqlx::query_as(
+    let rule = sqlx::query_as!(
+        ActuatorRule,
         r#"
         select
             id,
@@ -284,10 +289,10 @@ pub async fn actuator_rule_by_actuator_sensor_name(
             and name = $3
             and deleted_at is null
         "#,
+        actuator_id.uuid_v4(),
+        sensor_id.uuid_v4(),
+        name,
     )
-    .bind(actuator_id.uuid_v4())
-    .bind(sensor_id.uuid_v4())
-    .bind(name)
     .fetch_optional(executor)
     .await?;
 
@@ -298,7 +303,8 @@ pub async fn insert_actuator_rule(
     executor: impl PgExecutor<'_>,
     rule: &ActuatorRule,
 ) -> Result<ActuatorRule, ActuatorStoreError> {
-    let inserted = sqlx::query_as(
+    let inserted = sqlx::query_as!(
+        ActuatorRule,
         r#"
         insert into actuator_rules (
             id,
@@ -323,16 +329,16 @@ pub async fn insert_actuator_rule(
             active_when_matched,
             active_when_unmatched
         "#,
+        rule.id.uuid_v4(),
+        rule.actuator_id.uuid_v4(),
+        rule.sensor_id.uuid_v4(),
+        &rule.name,
+        rule.config_version,
+        rule.enabled,
+        rule.threshold,
+        rule.active_when_matched,
+        rule.active_when_unmatched,
     )
-    .bind(rule.id.uuid_v4())
-    .bind(rule.actuator_id.uuid_v4())
-    .bind(rule.sensor_id.uuid_v4())
-    .bind(&rule.name)
-    .bind(rule.config_version)
-    .bind(rule.enabled)
-    .bind(rule.threshold)
-    .bind(rule.active_when_matched)
-    .bind(rule.active_when_unmatched)
     .fetch_one(executor)
     .await?;
 

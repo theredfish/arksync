@@ -68,7 +68,8 @@ pub async fn insert_knot(
     executor: impl PgExecutor<'_>,
     knot: &NewKnot,
 ) -> Result<Knot, KnotStoreError> {
-    let knot = sqlx::query_as(
+    let knot = sqlx::query_as!(
+        Knot,
         r#"
         insert into knots (
             id,
@@ -91,20 +92,20 @@ pub async fn insert_knot(
             hub_id,
             name,
             hardware_uid,
-            role,
-            status,
+            role as "role: _",
+            status as "status: _",
             desired_cfg_version,
             cfg_version,
-            desired_cfg_status,
+            desired_cfg_status as "desired_cfg_status: _",
             desired_cfg_error
         "#,
+        knot.id.uuid_v4(),
+        knot.hub_id.uuid_v4(),
+        &knot.name,
+        &knot.hardware_uid,
+        knot.role as _,
+        knot.status as _,
     )
-    .bind(knot.id.uuid_v4())
-    .bind(knot.hub_id.uuid_v4())
-    .bind(&knot.name)
-    .bind(&knot.hardware_uid)
-    .bind(knot.role)
-    .bind(knot.status)
     .fetch_one(executor)
     .await?;
 
@@ -112,18 +113,19 @@ pub async fn insert_knot(
 }
 
 pub async fn list_knots(executor: impl PgExecutor<'_>) -> Result<Vec<Knot>, KnotStoreError> {
-    let knots = sqlx::query_as(
+    let knots = sqlx::query_as!(
+        Knot,
         r#"
         select
             id,
             hub_id,
             name,
             hardware_uid,
-            role,
-            status,
+            role as "role: _",
+            status as "status: _",
             desired_cfg_version,
             cfg_version,
-            desired_cfg_status,
+            desired_cfg_status as "desired_cfg_status: _",
             desired_cfg_error
         from knots
         where deleted_at is null
@@ -140,25 +142,26 @@ pub async fn knot_by_hardware_uid(
     executor: impl PgExecutor<'_>,
     hardware_uid: &str,
 ) -> Result<Knot, KnotStoreError> {
-    let knot = sqlx::query_as(
+    let knot = sqlx::query_as!(
+        Knot,
         r#"
         select
             id,
             hub_id,
             name,
             hardware_uid,
-            role,
-            status,
+            role as "role: _",
+            status as "status: _",
             desired_cfg_version,
             cfg_version,
-            desired_cfg_status,
+            desired_cfg_status as "desired_cfg_status: _",
             desired_cfg_error
         from knots
         where hardware_uid = $1
             and deleted_at is null
         "#,
+        hardware_uid,
     )
-    .bind(hardware_uid)
     .fetch_one(executor)
     .await?;
 
@@ -169,7 +172,7 @@ pub async fn increment_knot_config_version(
     executor: impl PgExecutor<'_>,
     knot_id: KnotId,
 ) -> Result<i64, KnotStoreError> {
-    let version = sqlx::query_scalar(
+    let version = sqlx::query_scalar!(
         r#"
         update knots
         set
@@ -180,8 +183,8 @@ pub async fn increment_knot_config_version(
             and deleted_at is null
         returning desired_cfg_version
         "#,
+        knot_id.uuid_v4(),
     )
-    .bind(knot_id.uuid_v4())
     .fetch_optional(executor)
     .await?;
 

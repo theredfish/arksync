@@ -15,10 +15,13 @@ pub struct DashboardId([u8; 16]);
 #[derive(UuidV4)]
 pub struct DashboardComponentId([u8; 16]);
 
-#[derive(Clone, Copy, Debug, Display, FromStr, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Display, FromStr, sqlx::Type, PartialEq, Eq, Serialize, Deserialize,
+)]
 #[display(rename_all = "snake_case")]
 #[from_str(rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "dashboard_component_kind", rename_all = "snake_case")]
 pub enum DashboardComponentKind {
     Gauge,
     LineChart,

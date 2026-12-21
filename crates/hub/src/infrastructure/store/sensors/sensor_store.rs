@@ -4,10 +4,9 @@
 
 use sqlx::PgExecutor;
 
-use super::{sensor_kind_as_str, SensorRecord};
-use crate::domain::{PluggedSensor, Sensor, SensorId};
+use crate::domain::{PluggedSensor, Sensor, SensorDriver, SensorId, SensorProtocol};
 use arksync_knot::domain::KnotId;
-use arksync_sensor::infrastructure::events::SensorConnectionMetadata;
+use arksync_protocol::knot::KnotSensorBinding;
 use derive_more::Display;
 
 #[derive(Debug, Display)]
@@ -35,16 +34,17 @@ impl From<sqlx::Error> for SensorStoreError {
 }
 
 pub async fn list_sensors(executor: impl PgExecutor<'_>) -> Result<Vec<Sensor>, SensorStoreError> {
-    let sensors = sqlx::query_as::<_, SensorRecord>(
+    let sensors = sqlx::query_as!(
+        Sensor,
         r#"
         select
             id,
             knot_id,
             device_uid,
             display_name,
-            kind::text as sensor_kind,
-            driver::text as driver,
-            protocol::text as protocol,
+            kind as "kind: _",
+            driver as "driver: _",
+            protocol as "protocol: _",
             connection,
             firmware,
             measurement_interval_ms
@@ -56,23 +56,44 @@ pub async fn list_sensors(executor: impl PgExecutor<'_>) -> Result<Vec<Sensor>, 
     .fetch_all(executor)
     .await?;
 
-    Ok(sensors.into_iter().map(Sensor::from).collect())
+    Ok(sensors)
+}
+
+pub async fn list_sensor_bindings(
+    executor: impl PgExecutor<'_>,
+    knot_id: KnotId,
+) -> Result<Vec<KnotSensorBinding>, SensorStoreError> {
+    let bindings = sqlx::query_as!(
+        KnotSensorBinding,
+        r#"
+        select id as sensor_id, device_uid
+        from sensors
+        where knot_id = $1 and deleted_at is null
+        order by created_at asc
+        "#,
+        knot_id.uuid_v4(),
+    )
+    .fetch_all(executor)
+    .await?;
+
+    Ok(bindings)
 }
 
 pub async fn sensor_by_id(
     executor: impl PgExecutor<'_>,
     sensor_id: SensorId,
 ) -> Result<Sensor, SensorStoreError> {
-    let sensor = sqlx::query_as::<_, SensorRecord>(
+    let sensor = sqlx::query_as!(
+        Sensor,
         r#"
         select
             id,
             knot_id,
             device_uid,
             display_name,
-            kind::text as sensor_kind,
-            driver::text as driver,
-            protocol::text as protocol,
+            kind as "kind: _",
+            driver as "driver: _",
+            protocol as "protocol: _",
             connection,
             firmware,
             measurement_interval_ms
@@ -80,28 +101,29 @@ pub async fn sensor_by_id(
         where id = $1
             and deleted_at is null
         "#,
+        sensor_id.uuid_v4(),
     )
-    .bind(sensor_id.uuid_v4())
     .fetch_optional(executor)
     .await?;
 
-    sensor.map(Sensor::from).ok_or(SensorStoreError::NotFound)
+    sensor.ok_or(SensorStoreError::NotFound)
 }
 
 pub async fn sensor_by_device_uid(
     executor: impl PgExecutor<'_>,
     device_uid: &str,
 ) -> Result<Sensor, SensorStoreError> {
-    let sensor = sqlx::query_as::<_, SensorRecord>(
+    let sensor = sqlx::query_as!(
+        Sensor,
         r#"
         select
             id,
             knot_id,
             device_uid,
             display_name,
-            kind::text as sensor_kind,
-            driver::text as driver,
-            protocol::text as protocol,
+            kind as "kind: _",
+            driver as "driver: _",
+            protocol as "protocol: _",
             connection,
             firmware,
             measurement_interval_ms
@@ -111,12 +133,12 @@ pub async fn sensor_by_device_uid(
         order by last_activity_at desc
         limit 1
         "#,
+        device_uid,
     )
-    .bind(device_uid)
     .fetch_optional(executor)
     .await?;
 
-    sensor.map(Sensor::from).ok_or(SensorStoreError::NotFound)
+    sensor.ok_or(SensorStoreError::NotFound)
 }
 
 pub async fn sensor_by_knot_id_and_device_uid(
@@ -124,16 +146,17 @@ pub async fn sensor_by_knot_id_and_device_uid(
     knot_id: KnotId,
     device_uid: &str,
 ) -> Result<Sensor, SensorStoreError> {
-    let sensor = sqlx::query_as::<_, SensorRecord>(
+    let sensor = sqlx::query_as!(
+        Sensor,
         r#"
         select
             id,
             knot_id,
             device_uid,
             display_name,
-            kind::text as sensor_kind,
-            driver::text as driver,
-            protocol::text as protocol,
+            kind as "kind: _",
+            driver as "driver: _",
+            protocol as "protocol: _",
             connection,
             firmware,
             measurement_interval_ms
@@ -142,20 +165,21 @@ pub async fn sensor_by_knot_id_and_device_uid(
             and device_uid = $2
             and deleted_at is null
         "#,
+        knot_id.uuid_v4(),
+        device_uid,
     )
-    .bind(knot_id.uuid_v4())
-    .bind(device_uid)
     .fetch_optional(executor)
     .await?;
 
-    sensor.map(Sensor::from).ok_or(SensorStoreError::NotFound)
+    sensor.ok_or(SensorStoreError::NotFound)
 }
 
 pub async fn insert_sensor(
     executor: impl PgExecutor<'_>,
     sensor: &PluggedSensor,
 ) -> Result<Sensor, SensorStoreError> {
-    let inserted = sqlx::query_as::<_, SensorRecord>(
+    let inserted = sqlx::query_as!(
+        Sensor,
         r#"
         insert into sensors (
             knot_id,
@@ -173,12 +197,12 @@ pub async fn insert_sensor(
         values (
             $1,
             $2,
-            $3::sensor_kind,
-            'atlas_scientific_ezo',
-            $4::sensor_protocol,
+            $3,
+            $4,
             $5,
             $6,
             $7,
+            $8,
             'active',
             'measurement_received',
             now()
@@ -188,30 +212,24 @@ pub async fn insert_sensor(
             knot_id,
             device_uid,
             display_name,
-            kind::text as sensor_kind,
-            driver::text as driver,
-            protocol::text as protocol,
+            kind as "kind: _",
+            driver as "driver: _",
+            protocol as "protocol: _",
             connection,
             firmware,
             measurement_interval_ms
         "#,
+        sensor.knot_id.uuid_v4(),
+        sensor.device_uid.as_ref(),
+        sensor.kind as _,
+        SensorDriver::AtlasScientificEzo as _,
+        SensorProtocol::from(&sensor.connection) as _,
+        sqlx::types::Json(&sensor.connection) as _,
+        sensor.firmware,
+        sensor.measurement_interval_ms,
     )
-    .bind(sensor.knot_id.uuid_v4())
-    .bind(sensor.device_uid.as_ref())
-    .bind(sensor_kind_as_str(sensor.kind))
-    .bind(sensor_protocol_as_str(&sensor.connection))
-    .bind(sqlx::types::Json(&sensor.connection))
-    .bind(sensor.firmware)
-    .bind(sensor.measurement_interval_ms)
     .fetch_one(executor)
     .await?;
 
-    Ok(inserted.into())
-}
-
-fn sensor_protocol_as_str(connection: &SensorConnectionMetadata) -> &'static str {
-    match connection {
-        SensorConnectionMetadata::Uart(_) => "uart",
-        SensorConnectionMetadata::I2c { .. } => "i2c",
-    }
+    Ok(inserted)
 }

@@ -5,7 +5,7 @@
 use arksync_event_router::EventId;
 use arksync_protocol::knot::KnotEnvelope;
 use arksync_protocol::ArkSyncActor;
-use sqlx::types::Text;
+use sqlx::types::{Json, Text};
 use sqlx::{PgExecutor, PgTransaction};
 
 #[arksync_macros::error]
@@ -73,19 +73,20 @@ pub async fn record_knot_message_receipt(
     if inserted.rows_affected() == 1 {
         return Ok(KnotMessageReceiptOutcome::New);
     }
-    let (previous, response): (serde_json::Value, Option<sqlx::types::Json<KnotEnvelope>>) =
-        sqlx::query_as(
-            "select received_envelope, response_envelope
-             from knot_message_receipts where event_id = $1 for update",
-        )
-        .bind(event.id.uuid_v4())
-        .fetch_one(&mut **txn)
-        .await?;
-    if previous != received_envelope {
+    let receipt = sqlx::query!(
+        r#"
+        select received_envelope, response_envelope as "response_envelope: Json<KnotEnvelope>"
+        from knot_message_receipts where event_id = $1 for update
+        "#,
+        event.id.uuid_v4(),
+    )
+    .fetch_one(&mut **txn)
+    .await?;
+    if receipt.received_envelope != received_envelope {
         return Ok(KnotMessageReceiptOutcome::Conflict);
     }
     Ok(KnotMessageReceiptOutcome::Duplicate {
-        response: response.map(|json| json.0),
+        response: receipt.response_envelope.map(|json| json.0),
     })
 }
 
@@ -100,7 +101,7 @@ pub async fn save_knot_message_response(
 ) -> Result<(), sqlx::Error> {
     sqlx::query("update knot_message_receipts set response_envelope = $2 where event_id = $1")
         .bind(event_id.uuid_v4())
-        .bind(response.map(sqlx::types::Json))
+        .bind(response.map(Json))
         .execute(executor)
         .await?;
     Ok(())

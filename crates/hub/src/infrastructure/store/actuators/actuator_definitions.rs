@@ -8,9 +8,7 @@ use crate::domain::{
     GpioActuatorConnection,
 };
 use arksync_utils::uuid::Uuid;
-use sqlx::FromRow;
 
-#[derive(Clone, Debug, FromRow)]
 pub(super) struct ActuatorRecord {
     pub id: Uuid,
     pub knot_id: Uuid,

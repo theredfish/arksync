@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        select (d.config ->> 'version')::bigint as \"config_version!\"\n        from knot_config_deliveries d\n        join knots k on k.id = d.knot_id\n        where d.event_id = $1 and k.hardware_uid = $2 and k.deleted_at is null\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "config_version!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "568f0c71bc8be60b324492b14124415519ce2ee1b48a4864b9b98540e165feeb"
+}

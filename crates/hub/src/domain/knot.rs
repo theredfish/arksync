@@ -4,8 +4,6 @@
 
 use super::HubId;
 use arksync_knot::domain::KnotId;
-use arksync_utils::uuid::Uuid;
-use sqlx::FromRow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "knot_config_status", rename_all = "snake_case")]
@@ -41,11 +39,9 @@ pub struct NewKnot {
     pub status: KnotStatus,
 }
 
-#[derive(Clone, Debug, FromRow)]
+#[derive(Clone, Debug)]
 pub struct Knot {
-    #[sqlx(try_from = "Uuid")]
     pub id: KnotId,
-    #[sqlx(try_from = "Uuid")]
     pub hub_id: HubId,
     pub name: String,
     pub hardware_uid: String,

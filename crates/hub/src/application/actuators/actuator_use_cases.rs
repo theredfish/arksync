@@ -14,7 +14,7 @@ use arksync_knot::domain::KnotId;
 use arksync_protocol::knot::{
     KnotActuatorBackend, KnotActuatorConfig, KnotActuatorConnection, KnotActuatorDescriptor,
     KnotActuatorKind, KnotActuatorProtocol, KnotActuatorRule, KnotActuatorRuleAssertion,
-    KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection, KnotSensorBinding,
+    KnotActuatorRuleEffect, KnotConfig, KnotGpioActuatorConnection,
 };
 use arksync_utils::uuid::new_v4;
 use sqlx::{PgExecutor, PgTransaction};
@@ -45,15 +45,7 @@ pub async fn knot_protocol_config_for_hardware_uid(
     let actuator_rules =
         actuator_store::list_actuator_rules_by_actuator_ids(&mut **txn, &actuator_ids(&actuators))
             .await?;
-    let sensor_bindings = sensor_store::list_sensors(&mut **txn)
-        .await?
-        .into_iter()
-        .filter(|sensor| sensor.knot_id == knot.id)
-        .map(|sensor| KnotSensorBinding {
-            sensor_id: sensor.id,
-            device_uid: sensor.device_uid,
-        })
-        .collect();
+    let sensor_bindings = sensor_store::list_sensor_bindings(&mut **txn, knot.id).await?;
     let actuator_configs = actuators
         .into_iter()
         .map(|actuator| {

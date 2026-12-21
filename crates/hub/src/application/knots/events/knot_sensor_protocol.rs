@@ -103,7 +103,7 @@ pub(super) async fn handle_knot_sensor_protocol(
                     &crate::domain::SensorMeasurement {
                         source: source.clone(),
                         sensor_id,
-                        kind: sensor.kind,
+                        kind: sensor.kind.into(),
                         value: measurement.value,
                         unit: measurement_unit(measurement.unit),
                         measured_at: measurement.measured_at,

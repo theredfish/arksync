@@ -80,7 +80,7 @@ pub(crate) async fn find_or_insert_plugged_sensor(
     let plugged_sensor = PluggedSensor {
         knot_id,
         device_uid: device_uid.clone(),
-        kind: sensor.kind,
+        kind: sensor.kind.into(),
         connection: sensor.connection.clone(),
         firmware: sensor.firmware,
         measurement_interval_ms: default_measurement_interval_ms(),
