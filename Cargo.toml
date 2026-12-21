@@ -13,6 +13,7 @@ members = [
     "crates/sensor",
     "crates/testing",
     "crates/ui",
+    "crates/ui-model",
     "crates/utils",
     "src-tauri"
 ]
@@ -37,6 +38,7 @@ arksync-protocol = { path = "crates/protocol" }
 arksync-macros = { path = "crates/macros" }
 arksync-sensor = { path = "crates/sensor" }
 arksync-testing = { path = "crates/testing" }
+arksync-ui-model = { path = "crates/ui-model", default-features = false }
 arksync-utils = { path = "crates/utils" }
 charming = { version = "0.6.0", features = ["wasm"] }
 chrono = { version = "0.4.40", default-features = false, features = ["serde"] }

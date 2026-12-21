@@ -3,9 +3,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 use arksync_hub::SensorTimeSeries;
+use arksync_ui_model::{TemperatureGaugeData, TemperatureSeriesData};
 use arksync_utils::time::now_utc_micros;
 use chrono::{DateTime, Local, Utc};
-use serde::Serialize;
 use std::{
     collections::HashSet,
     sync::{LazyLock, Mutex},
@@ -56,21 +56,6 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
 
 pub fn run(context: tauri::Context) {
     builder().run(context).expect("Failed to run ArkSync");
-}
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TemperatureSeriesData {
-    name: String,
-    labels: Vec<String>,
-    value: Vec<f32>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TemperatureGaugeData {
-    name: String,
-    value: f32,
 }
 
 #[tauri::command]

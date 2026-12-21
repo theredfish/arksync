@@ -164,11 +164,11 @@ dependencies = [
  "arksync-actuator",
  "arksync-db",
  "arksync-hub",
+ "arksync-ui-model",
  "arksync-utils",
  "chrono",
  "eyre",
  "log",
- "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -345,6 +345,7 @@ dependencies = [
 name = "arksync-ui"
 version = "0.1.0"
 dependencies = [
+ "arksync-ui-model",
  "charming",
  "console_error_panic_hook",
  "eyre",
@@ -354,12 +355,18 @@ dependencies = [
  "leptos-use",
  "leptos_router",
  "ndarray",
- "serde",
  "serde-wasm-bindgen",
  "tauri-sys",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "arksync-ui-model"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
