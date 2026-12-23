@@ -5,6 +5,7 @@ members = [
     "crates/config",
     "crates/db",
     "crates/device-model",
+    "crates/esp32",
     "crates/event-router",
     "crates/hub",
     "crates/ids",
