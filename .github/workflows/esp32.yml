@@ -32,6 +32,29 @@ jobs:
       features: ${{ matrix.features }}
       artifact: ${{ matrix.artifact }}
 
+  verify-images:
+    needs: plant
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-rust
+      - name: Install USB serial dependencies
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+      - uses: swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: plant-knot*
+          path: target/firmware
+      - name: Compare the manager's output to espflash for both plant images
+        run: |
+          cargo build --locked -p arksync-esp32
+          for name in plant-knot plant-knot-demo; do
+            base="target/firmware/$name/$name"
+            target/debug/sk-esp32 image "$base.elf"
+            target/debug/sk-esp32 inspect "$base.bin"
+            cmp "$base.merged.bin" "$base.bin"
+          done
+
   preview:
     runs-on: ubuntu-latest
     steps:
