@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArkSync · Plant Knot</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui, sans-serif; color: #ecf4ff; background: #0a1021 }
+  main { width: min(94%, 480px); margin: 3rem auto }
+  header, footer { display: flex; align-items: center; justify-content: space-between; gap: .6rem }
+  header { margin-bottom: 1rem }
+  h1 { font-size: 1.15rem; margin: 0 }
+  small { font: .85rem monospace; color: #98afce }
+  canvas { width: 100%; image-rendering: pixelated; display: block; border-radius: .5rem }
+  input { width: 100%; margin: 1rem 0; accent-color: #77dcff; cursor: pointer }
+  button { border: 0; padding: .65rem 1rem; border-radius: .4rem; font: inherit; font-size: .9rem;
+           background: #263752; color: inherit; cursor: pointer }
+  button:hover { filter: brightness(1.2) }
+  #demo { background: #77dcff; color: #10152d }
+</style>
+<main>
+  <header><h1>ArkSync · Plant Knot</h1><small>240 × 240</small></header>
+  <canvas width="240" height="240" aria-label="Plant and soil moisture"></canvas>
+  <input type="range" min="0" max="1000" value="358" aria-label="Soil moisture">
+  <footer>
+    <button id="demo">Start demo</button>
+    <button id="save">Save PNG</button>
+  </footer>
+</main>
+<script>
+<!-- WASM -->
+const { render, memory, moisture } = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+const canvas = document.querySelector("canvas");
+const context = canvas.getContext("2d");
+const slider = document.querySelector("input");
+const demo = document.querySelector("#demo");
+let timer;
+function draw(tenths) {
+  const pointer = render(tenths);
+  const pixels = new Uint8ClampedArray(memory.buffer, pointer, 240 * 240 * 4);
+  context.putImageData(new ImageData(pixels, 240, 240), 0, 0);
+  slider.value = moisture();
+  slider.setAttribute("aria-valuetext", moisture() / 10 + "%");
+}
+function setDemo(running) {
+  clearInterval(timer);
+  timer = running ? setInterval(() => draw(-1), 250) : undefined;
+  demo.textContent = running ? "Pause demo" : "Start demo";
+}
+slider.oninput = () => {
+  setDemo(false);
+  draw(slider.valueAsNumber);
+};
+demo.onclick = () => setDemo(!timer);
+document.querySelector("#save").onclick = () => {
+  const link = document.createElement("a");
+  link.download = "plant-" + moisture() / 10 + ".png";
+  link.href = canvas.toDataURL();
+  link.click();
+};
+draw(slider.valueAsNumber);
+</script>
+</html>
