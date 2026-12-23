@@ -38,7 +38,7 @@ arksync-ids = { path = "crates/ids", default-features = false }
 arksync-knot = { path = "crates/knot" }
 arksync-protocol = { path = "crates/protocol" }
 arksync-macros = { path = "crates/macros" }
-arksync-sensor = { path = "crates/sensor" }
+arksync-sensor = { path = "crates/sensor", default-features = false }
 arksync-testing = { path = "crates/testing" }
 arksync-ui-model = { path = "crates/ui-model", default-features = false }
 arksync-utils = { path = "crates/utils" }

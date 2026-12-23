@@ -8,11 +8,12 @@ license.workspace = true
 default = []
 std = ["arksync-utils/std"]
 knot-nostd-runtime = ["arksync-actuator"]
+plant = ["dep:arksync-sensor"]
 knot-tokio-runtime = [
     "std",
     "uuid-v4",
     "knot-nostd-runtime",
-    "arksync-sensor",
+    "arksync-sensor/std",
     "log",
     "tokio/macros",
     "tokio/rt",

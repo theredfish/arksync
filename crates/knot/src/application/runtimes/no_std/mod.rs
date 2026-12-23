@@ -4,6 +4,8 @@
 
 #[cfg(feature = "knot-nostd-runtime")]
 mod actuator_mapper;
+#[cfg(feature = "plant")]
+pub mod plant;
 mod runtime;
 
 #[cfg(feature = "knot-nostd-runtime")]
