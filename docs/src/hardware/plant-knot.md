@@ -70,6 +70,14 @@ sha256sum "$name.elf" "$name.bin" > SHA256SUMS
 
 ## Flash and verify
 
+To flash interactively, connect the USB-UART port and run the [ESP32 firmware manager](esp32-manager.md) on your computer from the workspace root. After verifying the artifact checksum, choose the physical image or substitute `plant-knot-demo.bin` for the display demo.
+
+```sh
+cargo sk esp32 --file target/firmware/plant-knot.bin
+```
+
+Press **p** to identify the selected board and **f** to review the write. Back up any existing data before confirming with **y**. The following commands cover backup, manual flashing and serial monitoring with the espflash CLI.
+
 Use the **USB-UART** USB-C connector and a data cable. Run the following in the extracted artifact directory or `target/firmware`. Adjust the port and name for your board and image.
 
 ```sh
