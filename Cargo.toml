@@ -17,6 +17,7 @@ members = [
     "crates/ui",
     "crates/ui-model",
     "crates/utils",
+    "firmware/plant",
     "src-tauri"
 ]
 default-members = ["src-tauri"]
@@ -37,6 +38,7 @@ arksync-event-router = { path = "crates/event-router" }
 arksync-hub = { path = "crates/hub" }
 arksync-ids = { path = "crates/ids", default-features = false }
 arksync-knot = { path = "crates/knot" }
+arksync-pixel-art = { path = "crates/pixel-art" }
 arksync-protocol = { path = "crates/protocol" }
 arksync-macros = { path = "crates/macros" }
 arksync-sensor = { path = "crates/sensor", default-features = false }

@@ -9,7 +9,7 @@ use embedded_graphics_core::primitives::Rectangle;
 pub use embedded_graphics_core::{
     draw_target::DrawTarget,
     geometry::{OriginDimensions, Point, Size},
-    pixelcolor::{Rgb565, Rgb888},
+    pixelcolor::{Rgb565, Rgb888, RgbColor},
     Pixel,
 };
 
@@ -105,7 +105,6 @@ impl<const W: usize, const H: usize> Canvas<W, H> {
 mod tests {
     use super::*;
     use core::convert::Infallible;
-    use embedded_graphics_core::pixelcolor::RgbColor;
 
     struct TestDisplay([[Rgb565; 6]; 4]);
 
