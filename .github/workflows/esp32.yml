@@ -1,0 +1,46 @@
+name: ESP32
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: esp32-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plant:
+    strategy:
+      matrix:
+        include:
+          - artifact: plant-knot
+            features: esp32s3
+          - artifact: plant-knot-demo
+            features: esp32s3,simulate
+    uses: ./.github/workflows/build-esp32.yml
+    with:
+      package: arksync-plant
+      binary: plant-knot
+      chip: esp32s3
+      flash-size: 8mb
+      features: ${{ matrix.features }}
+      artifact: ${{ matrix.artifact }}
+
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-rust
+      - run: rustup target add wasm32-unknown-unknown
+      - run: firmware/plant/preview.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plant-preview
+          path: target/plant-preview.html
+          if-no-files-found: error
