@@ -9,6 +9,7 @@ members = [
     "crates/hub",
     "crates/ids",
     "crates/knot",
+    "crates/pixel-art",
     "crates/protocol",
     "crates/macros",
     "crates/sensor",

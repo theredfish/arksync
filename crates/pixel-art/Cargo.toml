@@ -1,0 +1,11 @@
+[package]
+name = "arksync-pixel-art"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+embedded-graphics-core = "0.4.1"
+
+[lints]
+workspace = true
