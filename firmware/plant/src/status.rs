@@ -50,14 +50,15 @@ fn digit(frame: &mut Frame, x: usize, n: u16) {
     }
 }
 
-pub fn draw(frame: &mut Frame, tenths: u16) {
+pub fn draw(frame: &mut Frame, value: Option<u16>) {
     frame.rect(0, TOP, 80, 16, rgb(0x10152d));
     frame.rect(0, TOP, 80, 1, rgb(0x374568));
+    let tenths = value.unwrap_or_default();
     let whole = tenths / 10;
     let fraction = tenths % 10;
     let digits = if whole == 100 {
         3
-    } else if whole >= 10 {
+    } else if whole >= 10 || value.is_none() {
         2
     } else {
         1
@@ -74,11 +75,13 @@ pub fn draw(frame: &mut Frame, tenths: u16) {
         }))
     });
     x += 13;
-    for divisor in [100, 10, 1] {
-        if divisor == 1 || whole >= divisor {
+    for divisor in [100, 10, 1].into_iter().skip(3 - digits) {
+        if value.is_some() {
             digit(frame, x, whole / divisor % 10);
-            x += 8;
+        } else {
+            frame.rect(x, TOP + 8, 6, 2, rgb(0xfff6dc));
         }
+        x += 8;
     }
     if fraction > 0 {
         frame.rect(x, TOP + 11, 2, 2, rgb(0xfff6dc));

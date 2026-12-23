@@ -56,6 +56,17 @@ impl Default for PlantDisplay {
 }
 
 impl PlantDisplay {
+    /// Hide the value after a failed conversion. The next sample repaints the scene.
+    pub fn unavailable<D: DrawTarget<Color = Rgb565>>(
+        &mut self,
+        display: &mut D,
+    ) -> Result<(), D::Error> {
+        self.last = None;
+        self.frame.rect(0, 0, 80, status::TOP, SKY);
+        status::draw(&mut self.frame, None);
+        self.frame.present_from(display, 0, SKY)
+    }
+
     pub fn show<D: DrawTarget<Color = Rgb565>>(
         &mut self,
         display: &mut D,
@@ -70,7 +81,7 @@ impl PlantDisplay {
         {
             return Ok(());
         }
-        status::draw(&mut self.frame, reading.soil.moisture.tenths());
+        status::draw(&mut self.frame, Some(reading.soil.moisture.tenths()));
         self.last = None; // Retry the full frame if the transfer fails.
         self.frame
             .present_from(display, if redraw { 0 } else { status::TOP }, SKY)?;

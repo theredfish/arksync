@@ -85,7 +85,7 @@ fn main() -> ! {
         cfg!(feature = "simulate")
     );
     loop {
-        match knot.sample(&mut input) {
+        let transfer = match knot.sample(&mut input) {
             Ok(reading) => {
                 let moisture = reading.soil.moisture.tenths();
                 let _ = writeln!(
@@ -96,13 +96,15 @@ fn main() -> ! {
                     moisture % 10,
                     reading.state
                 );
-                if screen.show(&mut lcd, reading).is_err() {
-                    let _ = writeln!(serial, "LCD write failed");
-                }
+                screen.show(&mut lcd, reading)
             }
             Err(_) => {
                 let _ = writeln!(serial, "ADC read failed");
+                screen.unavailable(&mut lcd)
             }
+        };
+        if transfer.is_err() {
+            let _ = writeln!(serial, "LCD write failed");
         }
         delay.delay_millis(if cfg!(feature = "simulate") {
             250

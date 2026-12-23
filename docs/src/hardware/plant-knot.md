@@ -99,7 +99,7 @@ If auto-reset fails, hold USER (GPIO0), tap RESET, then release USER and retry. 
 
 ## Calibrate the physical probe
 
-The real firmware averages 16 raw 12-bit ADC conversions at 11 dB attenuation, prints the mean over UART and updates the screen about once per second. Example output is `adc=2226 moisture=35.8% Watered`.
+The real firmware averages 16 raw 12-bit ADC conversions at 11 dB attenuation, prints the mean over UART and updates the screen about once per second. Example output is `adc=2226 moisture=35.8% Watered`. An ADC error shows `--%` until a conversion succeeds. A disconnected analog pin can still return plausible values, so verify the wiring before calibration.
 
 1. Flash the physical build. Record several stable `adc=` values in dry substrate, then in thoroughly watered and drained substrate. Keep insertion depth and compaction consistent.
 2. Set `DRY` and `WET` in `firmware/plant/src/lib.rs`. The shipped counts (3300 and 300) are provisional. The dry reading must be higher. Rebuild and flash again.

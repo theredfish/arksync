@@ -83,6 +83,12 @@ fn incremental_transfers_match_a_fresh_frame_and_retry_after_failure() {
     lcd.writes = 0;
     screen.show(&mut lcd, reading).unwrap();
     assert_eq!(lcd.writes, full);
+
+    let valid = lcd.pixels.clone();
+    screen.unavailable(&mut lcd).unwrap();
+    assert_ne!(lcd.pixels[240 * 192..], valid[240 * 192..]);
+    screen.show(&mut lcd, reading).unwrap();
+    assert_eq!(lcd.pixels, valid);
 }
 
 #[test]
