@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3acba0ce.js";
+            window.path_to_searchindex_js = "searchindex-03695f1c.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-f437aaf2.js"></script>
+        <script src="toc-56d4945c.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -471,6 +471,10 @@ espflash save-image --chip esp32s3 --flash-size 8mb --merge --skip-padding "$nam
 sha256sum "$name.elf" "$name.bin" &gt; SHA256SUMS
 </code></pre>
 <h2 id="flash-and-verify"><a class="header" href="#flash-and-verify">Flash and verify</a></h2>
+<p>To flash interactively, connect the USB-UART port and run the <a href="#esp32-firmware-manager">ESP32 firmware manager</a> on your computer from the workspace root. After verifying the artifact checksum, choose the physical image or substitute <code>plant-knot-demo.bin</code> for the display demo.</p>
+<pre><code class="language-sh">cargo sk esp32 --file target/firmware/plant-knot.bin
+</code></pre>
+<p>Press <strong>p</strong> to identify the selected board and <strong>f</strong> to review the write. Back up any existing data before confirming with <strong>y</strong>. The following commands cover backup, manual flashing and serial monitoring with the espflash CLI.</p>
 <p>Use the <strong>USB-UART</strong> USB-C connector and a data cable. Run the following in the extracted artifact directory or <code>target/firmware</code>. Adjust the port and name for your board and image.</p>
 <pre><code class="language-sh">sha256sum -c SHA256SUMS
 espflash list-ports
@@ -501,6 +505,44 @@ espflash monitor --port "$port" --monitor-baud 115200
 <li><code>arksync-knot</code> provides <code>plant::PlantKnot</code> behind the <code>plant</code> feature. A sample returns the raw count, relative moisture and plant state. The board owns the sampling interval. No protocol session is started.</li>
 <li><code>arksync-pixel-art</code> streams a logical canvas to any RGB565 <code>DrawTarget</code>, preserving aspect ratio. <code>arksync-plant</code> draws the scene once per state change. Its 80 × 80 canvas takes 12,800 bytes. On this panel the bottom 48 pixels show the reading and leave room for future power information. Only this band is transferred for a change in percentage. The ST7789 and Wasm adapters share the scene and status code.</li>
 </ul>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="esp32-firmware-manager"><a class="header" href="#esp32-firmware-manager">ESP32 firmware manager</a></h1>
+<p>Run the manager on the computer connected to the board. From the workspace root, open a terminal at least 72 columns wide and 23 rows high and run</p>
+<pre><code class="language-sh">cargo sk esp32
+</code></pre>
+<p>To go straight to the <a href="#esp32-s3-plant-knot">Plant Knot</a> demo, use <code>cargo sk esp32 --file target/firmware/plant-knot-demo.bin</code>. The demo and the physical build are separate firmware files. Select <code>plant-knot.bin</code> for the SEN0308 probe.</p>
+<p>The <code>sk</code> command forwards arguments to the standalone <code>sk-esp32</code> binary. The binary uses Ratatui and the Rust <code>espflash</code> library. It runs without a Hub, a database connection or a separate installation of the espflash CLI. On Debian or Ubuntu, install <code>pkg-config</code> and <code>libudev-dev</code> before compiling. To use the manager from any directory, install it once from the checkout.</p>
+<pre><code class="language-sh">cargo install --locked --path crates/esp32
+sk-esp32 --help
+</code></pre>
+<h2 id="from-file-to-board"><a class="header" href="#from-file-to-board">From file to board</a></h2>
+<ol>
+<li><strong>Open firmware.</strong> The browser starts in <code>target/firmware</code> when available, otherwise in the current directory. Use arrows, Enter and Backspace, or press <strong>o</strong> and paste a path. Open a compiled application ELF or a merged BIN. Check <code>sha256sum -c SHA256SUMS</code> in the extracted artifact directory before using a download.</li>
+<li><strong>Check the profile.</strong> Use Tab or <strong>1</strong>, <strong>2</strong>, <strong>3</strong> to switch between files, profile and serial ports. Press Enter to edit a field, Ctrl-U to clear it and Enter to apply. Esc cancels an edit. Press <strong>s</strong> to save changes before switching files or quitting. Press <strong>v</strong> to validate and display the memory layout. With an ELF, <strong>b</strong> exports a merged BIN. Existing files are protected.</li>
+<li><strong>Identify the device.</strong> Connect the USB-UART port with a data cable. USB serial candidates refresh automatically every two seconds. Press <strong>r</strong> to refresh immediately. Choose the port and press <strong>p</strong> to reset and probe only that board. Check its chip, flash size and MAC address. For an unlisted adapter, launch with <code>--port /dev/ttyUSB0</code> or the appropriate device name.</li>
+<li><strong>Flash.</strong> Press <strong>f</strong>. The serial worker detects the chip again and checks the flash size and minimum revision. It keeps the same device open and the same image in memory during confirmation. Verify the file, port, MAC and erase range. Only <strong>y</strong> starts the write. Enter, <strong>n</strong> and Esc cancel. Leave the board connected while the progress bar tracks the transfer blocks, verification and reset. Press <strong>q</strong> to quit when idle.</li>
+</ol>
+<p><strong>Back up any data you need before flashing.</strong> The manager writes the entire merged image from <code>0x0</code>. It replaces the bootloader, partition table and application, including gaps and any NVS data in the erased sectors. See the <a href="#flash-and-verify">backup and recovery instructions</a>. Use this workflow for ordinary unencrypted development boards. Secure Boot, flash encryption, standalone application BINs and arbitrary raw writes are outside its scope.</p>
+<h2 id="reuse-a-profile"><a class="header" href="#reuse-a-profile">Reuse a profile</a></h2>
+<p>Selecting <code>plant-knot.elf</code> loads <code>plant-knot.elf.esp32.toml</code> from the same directory. With no file, these Plant Knot defaults are editable in the interface. Invalid TOML and unknown keys cause an error.</p>
+<pre><code class="language-toml">chip = "esp32s3"
+flash_size = "8MB"
+baud = 115200
+table_offset = 0x8000
+
+# Optional settings for a custom ELF layout
+# bootloader = "bootloader.bin"
+# partition_table = "partitions.csv"
+# app_partition = "factory"
+</code></pre>
+<p>Paths are relative to the ELF. The chip determines the bootloader address. The <a href="https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/partition-tables.html">partition table</a> determines the application address, normally <code>0x10000</code>. Select a partition by label. The default is <code>factory</code> or the first application partition. Moving the table requires both a custom CSV or binary table and a bootloader compiled for that offset. The manager cannot infer the offset compiled into a custom bootloader.</p>
+<p>An exported BIN already contains its bootloader and table. If nondefault settings remain, the manager writes a companion <code>.bin.esp32.toml</code> without the source paths. Keep the two files together. A profile stores no port or permission to flash.</p>
+<h2 id="offline-commands"><a class="header" href="#offline-commands">Offline commands</a></h2>
+<pre><code class="language-sh">cargo sk esp32 ports
+cargo sk esp32 inspect target/firmware/plant-knot.bin
+cargo sk esp32 image target/firmware/plant-knot.elf
+</code></pre>
+<p><code>ports</code> lists candidates without opening them. <code>inspect</code> and <code>image</code> work with no device. The last command creates <code>target/firmware/plant-knot.merged.bin</code>. Use <code>-o PATH</code> to choose another filename. The manager validates the <a href="https://docs.espressif.com/projects/esptool/en/latest/esp32s3/advanced-topics/firmware-image-format.html">ESP image headers</a>, segment checksums, appended digests and partition bounds. CI compares the exported images byte for byte with the espflash artifacts from both Plant Knot builds.</p>
 
                     </main>
 
