@@ -4,28 +4,38 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[[bin]]
+name = "arksync-sensor"
+required-features = ["std"]
+
 [features]
 default = ["std"]
-std = ["critical-section/std", "rand/os_rng"]
-
-# [lib]
-# name = "arksync_lib"
-# crate-type = ["staticlib", "cdylib", "rlib"]
+std = [
+    "dep:arksync-device-model",
+    "dep:arksync-event-router",
+    "dep:arksync-utils",
+    "dep:chrono",
+    "critical-section/std",
+    "dep:log",
+    "rand/os_rng",
+    "dep:serialport",
+    "dep:tokio",
+    "dep:tokio-util",
+]
 
 [dependencies]
-arksync-device-model.workspace = true
-arksync-event-router.workspace = true
-arksync-utils = { workspace = true, features = ["std"] }
-chrono.workspace = true
+arksync-device-model = { workspace = true, optional = true }
+arksync-event-router = { workspace = true, optional = true }
+arksync-utils = { workspace = true, optional = true, features = ["std"] }
+chrono = { workspace = true, optional = true }
 critical-section = { version = "1", default-features = false }
 derive_more = { workspace = true, features = ["from_str"] }
-eyre.workspace = true
-log.workspace = true
-rand = { workspace = true, default-features = false, features = ["small_rng"] }
-serde.workspace = true
-serialport.workspace = true
-tokio = { workspace = true, features = ["full"] }
-tokio-util.workspace = true
+log = { workspace = true, optional = true }
+rand = { workspace = true, features = ["small_rng"] }
+serde = { workspace = true, features = ["alloc"] }
+serialport = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["full"] }
+tokio-util = { workspace = true, optional = true }
 
 [dev-dependencies]
 test-case.workspace = true
