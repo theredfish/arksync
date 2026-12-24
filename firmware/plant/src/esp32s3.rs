@@ -40,26 +40,32 @@ fn main() -> ! {
         .with_tx(p.GPIO43);
     let mut delay = Delay::new();
 
-    // Joy-IT SBC-LCD01 has no CS. Reserve the entire bus for this panel.
+    // The SBC-LCD01 has no CS. Hold it in reset while SPI2 sets its idle clock.
+    let mut reset = Output::new(p.GPIO10, Level::High, OutputConfig::default());
+    let dc = Output::new(p.GPIO9, Level::High, OutputConfig::default());
+    reset.set_low();
     let config = Config::default()
-        .with_frequency(Rate::from_mhz(16))
-        .with_mode(Mode::_2);
+        .with_frequency(Rate::from_mhz(4))
+        .with_mode(Mode::_3);
     let spi = Spi::new(p.SPI2, config)
         .unwrap()
         .with_sck(p.GPIO12)
         .with_mosi(p.GPIO11);
+    delay.delay_millis(40);
+    reset.set_high();
+    delay.delay_millis(160);
+
+    // After the hardware reset, let mipidsi send SWRESET by omitting reset_pin.
     let device = ExclusiveDevice::new(spi, NoPin, Delay::new()).unwrap();
-    let dc = Output::new(p.GPIO9, Level::High, OutputConfig::default());
-    let reset = Output::new(p.GPIO10, Level::High, OutputConfig::default());
     let mut buffer = [0; 1024];
     let interface = SpiInterface::new(device, dc, &mut buffer);
     let mut lcd = Builder::new(ST7789, interface)
         .display_size(240, 240)
         .orientation(Orientation::new().rotate(Rotation::Deg270))
         .invert_colors(ColorInversion::Inverted)
-        .reset_pin(reset)
         .init(&mut delay)
         .unwrap();
+    delay.delay_millis(100);
 
     #[cfg(not(feature = "simulate"))]
     let mut input = {

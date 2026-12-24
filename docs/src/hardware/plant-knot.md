@@ -32,7 +32,9 @@ Disconnect USB and the battery before wiring. Solder the LCD header if supplied 
 | LCD RES | GPIO10 |
 | LCD BLK | Leave open as in the manufacturer's microcontroller example |
 
-The [SEN0308](https://wiki.dfrobot.com/sen0308) supplies an analog voltage. The [Joy-IT wiring and initialization example](https://joy-it.net/files/files/Produkte/SBC-LCD01/SBC-LCD01_Manual_2025-06-26.pdf) uses 3.3 V logic, SPI mode 2 and no chip select. Reserve SPI2 for the LCD and leave the shared pUEXT pins free. GPIO5 and GPIO6 remain available for power and battery sensing.
+The [SEN0308](https://wiki.dfrobot.com/sen0308) supplies an analog voltage. The [Joy-IT display](https://joy-it.net/files/files/Produkte/SBC-LCD01/SBC-LCD01_Manual_2025-06-26.pdf) uses 3.3 V logic and has no chip select. Reserve SPI2 for the LCD and leave the shared pUEXT pins free. GPIO5 and GPIO6 remain available for power and battery sensing.
+
+Both builds use **SPI mode 3 at 4 MHz**. This configuration displayed both plant states on the Olimex board during the LCD test. The firmware holds RES low for 40 ms, waits 160 ms after releasing it, then lets `mipidsi` issue a software reset and initialize the ST7789. It waits another 100 ms before drawing the first frame.
 
 ## Get the firmware
 
