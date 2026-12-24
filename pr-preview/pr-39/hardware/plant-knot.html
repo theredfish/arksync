@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-03695f1c.js";
+            window.path_to_searchindex_js = "../searchindex-6e131750.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-56d4945c.js"></script>
@@ -217,7 +217,8 @@ firmware/plant/preview.sh
 </tbody>
 </table>
 </div>
-<p>The <a href="https://wiki.dfrobot.com/sen0308">SEN0308</a> supplies an analog voltage. The <a href="https://joy-it.net/files/files/Produkte/SBC-LCD01/SBC-LCD01_Manual_2025-06-26.pdf">Joy-IT wiring and initialization example</a> uses 3.3 V logic, SPI mode 2 and no chip select. Reserve SPI2 for the LCD and leave the shared pUEXT pins free. GPIO5 and GPIO6 remain available for power and battery sensing.</p>
+<p>The <a href="https://wiki.dfrobot.com/sen0308">SEN0308</a> supplies an analog voltage. The <a href="https://joy-it.net/files/files/Produkte/SBC-LCD01/SBC-LCD01_Manual_2025-06-26.pdf">Joy-IT display</a> uses 3.3 V logic and has no chip select. Reserve SPI2 for the LCD and leave the shared pUEXT pins free. GPIO5 and GPIO6 remain available for power and battery sensing.</p>
+<p>Both builds use <strong>SPI mode 3 at 4 MHz</strong>. This configuration displayed both plant states on the Olimex board during the LCD test. The firmware holds RES low for 40 ms, waits 160 ms after releasing it, then lets <code>mipidsi</code> issue a software reset and initialize the ST7789. It waits another 100 ms before drawing the first frame.</p>
 <h2 id="get-the-firmware"><a class="header" href="#get-the-firmware">Get the firmware</a></h2>
 <p>In GitHub Actions, the <strong>ESP32</strong> workflow builds the following artifacts. Choose the run for your commit. The <code>plant</code> job calls <code>build-esp32.yml</code> for each firmware variant. Other Xtensa binaries can call the same workflow with their package, binary, chip, flash size, features and artifact name.</p>
 <div class="table-wrapper">
@@ -235,7 +236,7 @@ firmware/plant/preview.sh
 <p>To build locally, install <a href="https://github.com/esp-rs/espup">espup</a> and <a href="https://github.com/esp-rs/espflash/tree/main/espflash">espflash</a> once. A prebuilt espflash binary is enough when flashing a downloaded image.</p>
 <pre><code class="language-sh">cargo install --locked espup --version 0.19.0
 cargo install --locked espflash --version 4.7.0
-espup install --targets esp32s3 --toolchain-version 1.100.0.0
+espup install --targets esp32s3 --toolchain-version 1.100.0.0 --skip-version-parse
 </code></pre>
 <p>Load the toolchain environment in each new shell. Run the build from the workspace root so Cargo finds the Xtensa linker flags. For a display-only bench test, set <code>features=esp32s3,simulate</code> and <code>name=plant-knot-demo</code> before building.</p>
 <pre><code class="language-sh">source "$HOME/export-esp.sh"
