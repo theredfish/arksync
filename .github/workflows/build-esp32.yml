@@ -1,0 +1,67 @@
+name: Build an Xtensa ESP32 firmware
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        type: string
+        required: true
+      binary:
+        type: string
+        required: true
+      chip:
+        type: string
+        required: true
+      flash-size:
+        type: string
+        required: true
+      features:
+        type: string
+        default: ""
+      artifact:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE: ${{ inputs.package }}
+      BINARY: ${{ inputs.binary }}
+      CHIP: ${{ inputs.chip }}
+      FLASH_SIZE: ${{ inputs.flash-size }}
+      FEATURES: ${{ inputs.features }}
+      ARTIFACT: ${{ inputs.artifact }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Xtensa Rust and espflash
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/esp-rs/espup/releases/download/v0.19.0/espup-x86_64-unknown-linux-gnu -o espup
+          curl -fsSL --retry 3 https://github.com/esp-rs/espflash/releases/download/v4.7.0/espflash-x86_64-unknown-linux-gnu.zip -o espflash.zip
+          echo "f31411c64dffff4da0f0e23c432b9a5fda48942ff8695b8b21009ceb7007bcc0  espup" | sha256sum -c
+          echo "8ab3bafeb212ccb1d7a9c422936b9bc86f8b00fe2731053ed8ab875c8d2f0c4d  espflash.zip" | sha256sum -c
+          unzip espflash.zip
+          chmod +x espup espflash
+          # The full release is pinned, so skip the GitHub API version lookup.
+          ./espup install --targets "$CHIP" --toolchain-version 1.100.0.0 --skip-version-parse
+      - name: Build ELF and merged flash image
+        run: |
+          source "$HOME/export-esp.sh"
+          target="xtensa-$CHIP-none-elf"
+          cargo +esp build --release --locked -Zbuild-std=core,alloc --target "$target" \
+            -p "$PACKAGE" --bin "$BINARY" --features "$FEATURES"
+          mkdir -p target/firmware
+          cp "target/$target/release/$BINARY" "target/firmware/$ARTIFACT.elf"
+          cd target/firmware
+          "$RUNNER_TEMP/espflash" save-image --skip-update-check --merge --skip-padding \
+            --chip "$CHIP" --flash-size "$FLASH_SIZE" "$ARTIFACT.elf" "$ARTIFACT.bin"
+          sha256sum "$ARTIFACT.elf" "$ARTIFACT.bin" > SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact }}
+          path: target/firmware/
+          if-no-files-found: error

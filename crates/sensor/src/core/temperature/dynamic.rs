@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use std::cmp::Ordering;
+use core::cmp::Ordering;
 
 use crate::core::temperature::{Celsius, Fahrenheit, Kelvin, Temperature, TemperatureUnit};
 
@@ -72,7 +72,7 @@ impl<Unit> PartialOrd<Temperature<Unit>> for DynamicTemperature
 where
     Unit: TemperatureUnit,
 {
-    fn partial_cmp(&self, other: &Temperature<Unit>) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Temperature<Unit>) -> Option<core::cmp::Ordering> {
         match self {
             Self::Kelvin(temperature) => temperature.partial_cmp(other),
             Self::Celsius(temperature) => temperature.partial_cmp(other),
@@ -85,7 +85,7 @@ impl<Unit> PartialOrd<DynamicTemperature> for Temperature<Unit>
 where
     Unit: TemperatureUnit,
 {
-    fn partial_cmp(&self, other: &DynamicTemperature) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &DynamicTemperature) -> Option<core::cmp::Ordering> {
         other.partial_cmp(self).map(Ordering::reverse)
     }
 }

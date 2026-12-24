@@ -17,7 +17,7 @@ arksync-ids.workspace = true
 arksync-knot = { workspace = true, features = ["knot-tokio-runtime", "uuid-v4"] }
 arksync-protocol.workspace = true
 arksync-macros.workspace = true
-arksync-sensor.workspace = true
+arksync-sensor = { workspace = true, features = ["std"] }
 arksync-utils = { workspace = true, features = ["uuid-v4"] }
 chrono.workspace = true
 derive_more = { workspace = true, features = ["display", "from", "from_str", "std"] }

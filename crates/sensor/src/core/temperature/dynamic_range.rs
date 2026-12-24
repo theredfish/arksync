@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use std::ops::Range;
+use core::ops::Range;
 
 use crate::core::temperature::{Celsius, Fahrenheit, Kelvin, Temperature, TemperatureUnit};
 
@@ -76,7 +76,7 @@ impl DynamicRange {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 mod test {
     use super::*;
     use crate::core::temperature::unit::FahrenheitUnit;

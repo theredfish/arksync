@@ -30,11 +30,11 @@ flowchart LR
 
 ## Knot
 
-The Knot owns portable protocol messages and hardware-facing execution. Its reusable domain and runtime contracts are `no_std` first. Platform adapters provide concrete scheduling, transport, sensor, and actuator integrations:
+The Knot owns portable protocol messages and hardware-facing execution. Its reusable domain and runtime contracts are `no_std` first. The platform determines how the Knot runs.
 
-- the Raspberry Pi Hub uses a Tokio-backed local Knot runtime;
-- a remote ESP32 Knot will use an embedded runtime and a transport adapter suited to its deployment;
-- both paths preserve the same protocol-level messages.
+- The Raspberry Pi Hub uses a Tokio-backed local Knot runtime.
+- The [standalone ESP32-S3 plant Knot](../hardware/plant-knot.md) samples an ADC and drives an LCD locally without a Hub session.
+- Connected Knots share the protocol-level messages shown above.
 
 ## Communication and transport
 

@@ -10,7 +10,7 @@ pub use dynamic::*;
 pub use dynamic_range::*;
 pub use unit::TemperatureUnit;
 
-use std::{cmp::Ordering, marker::PhantomData};
+use core::{cmp::Ordering, marker::PhantomData};
 
 pub type Celsius = Temperature<unit::CelsiusUnit>;
 pub type Kelvin = Temperature<unit::KelvinUnit>;
@@ -47,7 +47,7 @@ where
     Unit1: TemperatureUnit,
     Unit2: TemperatureUnit,
 {
-    fn partial_cmp(&self, other: &Temperature<Unit2>) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Temperature<Unit2>) -> Option<core::cmp::Ordering> {
         // avoid precision loss
         if const { Unit2::SCALING_FACTOR > Unit1::SCALING_FACTOR } {
             other

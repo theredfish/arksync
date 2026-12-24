@@ -5,10 +5,12 @@ members = [
     "crates/config",
     "crates/db",
     "crates/device-model",
+    "crates/esp32",
     "crates/event-router",
     "crates/hub",
     "crates/ids",
     "crates/knot",
+    "crates/pixel-art",
     "crates/protocol",
     "crates/macros",
     "crates/sensor",
@@ -16,6 +18,7 @@ members = [
     "crates/ui",
     "crates/ui-model",
     "crates/utils",
+    "firmware/plant",
     "src-tauri"
 ]
 default-members = ["src-tauri"]
@@ -36,9 +39,10 @@ arksync-event-router = { path = "crates/event-router" }
 arksync-hub = { path = "crates/hub" }
 arksync-ids = { path = "crates/ids", default-features = false }
 arksync-knot = { path = "crates/knot" }
+arksync-pixel-art = { path = "crates/pixel-art" }
 arksync-protocol = { path = "crates/protocol" }
 arksync-macros = { path = "crates/macros" }
-arksync-sensor = { path = "crates/sensor" }
+arksync-sensor = { path = "crates/sensor", default-features = false }
 arksync-testing = { path = "crates/testing" }
 arksync-ui-model = { path = "crates/ui-model", default-features = false }
 arksync-utils = { path = "crates/utils" }
