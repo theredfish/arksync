@@ -51,7 +51,7 @@ To build locally, install [espup](https://github.com/esp-rs/espup) and [espflash
 ```sh
 cargo install --locked espup --version 0.19.0
 cargo install --locked espflash --version 4.7.0
-espup install --targets esp32s3 --toolchain-version 1.100.0.0
+espup install --targets esp32s3 --toolchain-version 1.100.0.0 --skip-version-parse
 ```
 
 Load the toolchain environment in each new shell. Run the build from the workspace root so Cargo finds the Xtensa linker flags. For a display-only bench test, set `features=esp32s3,simulate` and `name=plant-knot-demo` before building.
